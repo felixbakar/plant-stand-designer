@@ -32,9 +32,10 @@ function mergeHardware(list: ResolvedConnection[]): Hardware[] {
 
 /**
  * Orders the stand into building steps from the floor up: plates, then the
- * posts and beams that stand on them, and accessories last.
+ * posts and beams that stand on them, and accessories last. `divided` holds the
+ * components that are printed in several pieces.
  */
-export function buildGuide(components: Component[], assembly: Assembly): GuideStep[] {
+export function buildGuide(components: Component[], assembly: Assembly, divided: Set<string> = new Set()): GuideStep[] {
   const byId = new Map(components.map((c) => [c.id, c]));
   const levels = levelsOf(components);
   const stage = new Map<string, number>();
@@ -70,7 +71,7 @@ export function buildGuide(components: Component[], assembly: Assembly): GuideSt
     const connectors = assembly.connectors.filter((k) => keys.has(k.id.split('#')[0]));
     steps.push({
       title: titleOf(s, own, last, levels.length),
-      text: textOf(own, joints, connectors.filter((k) => k.role === 'tenon').length, connectors.filter((k) => k.role === 'key').length, connectors.filter((k) => k.role === 'pin').length, crossed(own, assembly), byId),
+      text: textOf(own, joints, connectors.filter((k) => k.role === 'tenon').length, connectors.filter((k) => k.role === 'key').length, connectors.filter((k) => k.role === 'pin').length, crossed(own, assembly), divided, byId),
       components: own.map((c) => c.id),
       connectors: connectors.map((k) => k.id),
       hardware: mergeHardware(joints),
@@ -97,7 +98,7 @@ function titleOf(s: number, own: Component[], last: number, levels: number): str
   return i === levels - 1 && levels > 1 ? (own.length > 1 ? 'Lägg på de översta plattorna' : 'Lägg på den översta plattan') : own.length > 1 ? 'Lägg på nästa plattor' : 'Lägg på nästa platta';
 }
 
-function textOf(own: Component[], joints: ResolvedConnection[], tenons: number, keys: number, pins: number, screwedPosts: boolean, byId: Map<string, Component>): string[] {
+function textOf(own: Component[], joints: ResolvedConnection[], tenons: number, keys: number, pins: number, screwedPosts: boolean, divided: Set<string>, byId: Map<string, Component>): string[] {
   const out: string[] = [];
   const has = (kind: string, side?: string): ResolvedConnection[] =>
     joints.filter((r) => r.connection.kind === kind && (!side || (r.connection.kind === 'post-platform' && r.connection.side === side)));
@@ -107,6 +108,11 @@ function textOf(own: Component[], joints: ResolvedConnection[], tenons: number, 
   const beams = own.filter((c) => c.type === 'beam');
   const posts = own.filter((c) => c.type === 'post' || c.type === 'spacer');
 
+  const glued = own.filter((c) => divided.has(c.id));
+  if (glued.length > 0) {
+    out.push(`Haka ihop och limma delarna till ${glued.map((c) => c.name).join(', ')}. Låt limmet torka plant.`);
+    if (glued.some((c) => c.type === 'platform' && c.params.lip > 0 && c.params.drainage === 'none')) out.push('Stryk våtrumssilikon i skarvarna och provfyll med vatten när det har härdat.');
+  }
   if (inserts) out.push('Smält först i de gängade insatserna med en lödkolv på ungefär 220–250 °C.');
   if (plates.length > 0) {
     if (keys > 0) out.push(`Lägg plattorna kant i kant, upp och ner, och tryck i ${count(keys, 'laxkil', 'laxkilar')}.`);
@@ -150,6 +156,7 @@ function textOf(own: Component[], joints: ResolvedConnection[], tenons: number, 
     const on = [...new Set(has('flange').flatMap((r) => (r.connection.kind === 'flange' ? [byId.get(r.connection.mate)?.name ?? ''] : [])))].filter(Boolean);
     out.push(`Skruva fast ${own.length === 1 ? own[0].name : `${own.length} delar`}${on.length > 0 && on.length <= 4 ? ` på ${on.join(', ')}` : ''}.`);
   }
+  if (own.some((c) => c.type === 'bracket' && c.params.wall)) out.push('Ställ stället på sin plats och skruva väggfästena i väggen.');
   if (pins > 0) out.push(`Slå i ${count(pins, 'låssprint', 'låssprintar')} från utsidan när delarna på båda sidor står på plats.`);
   if (joints.some((r) => r.joint.style === 'snap')) out.push('Tryck tills det klickar. Klickfästena är svåra att öppna igen.');
   if (out.length === 0) out.push('Ställ delarna på plats.');

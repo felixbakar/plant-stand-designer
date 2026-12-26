@@ -5,7 +5,7 @@ import { couplingHub } from '../library/couplings';
 import { cornerSigns, onPlate, plateArea } from '../library/plateShape';
 import { fromCatalog } from './factory';
 import { cornerOffsets, highBeamZ, beamBetween, onPlatform, topOf } from './generators';
-import { isPlatform, isPost, levelsOf, plateBelow, withParam, type Generated } from './operations';
+import { addWallBrackets, isPlatform, isPost, levelsOf, plateBelow, withParam, type Generated } from './operations';
 
 type Platform = ComponentOf<'platform'>;
 type Post = ComponentOf<'post'>;
@@ -50,6 +50,8 @@ export function placeNew(item: CatalogItem, components: Component[], selection: 
       return one(at(fresh, [s[0], s[1], couplingHub(fresh.params)[2] + fresh.params.reach]));
     }
     case 'bracket':
+      if (fresh.params.wall) return addWallBrackets(components);
+      return one(placeBracket(fresh, components, selected, plates));
     case 'brace':
       return one(placeBracket(fresh, components, selected, plates));
     case 'foot':

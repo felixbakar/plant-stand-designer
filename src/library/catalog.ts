@@ -32,6 +32,8 @@ export const CATALOG: CatalogItem[] = [
   { id: 'bracket', type: 'bracket', category: 'corners', label: 'Vinkelfäste', description: 'Skruvas i två ytor' },
   { id: 'bracket-large', type: 'bracket', category: 'corners', label: 'Stort vinkelfäste', description: '70 mm ben', params: { legA: 70, legB: 70, thickness: 6 } },
 
+  { id: 'wall-bracket', type: 'bracket', category: 'corners', label: 'Väggfäste', description: 'Hindrar stället från att välta', params: { legA: 45, legB: 40, width: 30, wall: true } },
+
   { id: 'coupling-straight', type: 'coupling', category: 'couplings', label: 'Rak skarv', description: 'Förlänger en stolpe', params: { variant: 'straight' } },
   { id: 'coupling-elbow', type: 'coupling', category: 'couplings', label: 'Vinkel', description: 'Stolpe och regel', params: { variant: 'elbow' } },
   { id: 'coupling-tee', type: 'coupling', category: 'couplings', label: 'T-koppling', description: 'Regel från genomgående stolpe', params: { variant: 'tee' } },

@@ -27,13 +27,14 @@ const bracketBox = (p: BracketParams): Box3 => ({ min: [0, -p.width / 2, 0], max
 export const bracketDef: ComponentDef<'bracket'> = {
   type: 'bracket',
   label: 'Vinkelfäste',
-  defaults: { legA: 45, legB: 45, width: 28, thickness: 5, web: 'none', webThickness: 4 },
+  defaults: { legA: 45, legB: 45, width: 28, thickness: 5, web: 'none', webThickness: 4, wall: false },
   fields: [
     { key: 'legA', label: 'Vågrätt ben', kind: 'number', unit: 'mm', min: 20, max: 200, step: 1, group: 'Mått' },
     { key: 'legB', label: 'Lodrätt ben', kind: 'number', unit: 'mm', min: 20, max: 200, step: 1, group: 'Mått' },
     { key: 'width', label: 'Bredd', kind: 'number', unit: 'mm', min: 14, max: 120, step: 1, group: 'Mått' },
     { key: 'thickness', label: 'Tjocklek', kind: 'number', unit: 'mm', min: 3, max: 14, step: 0.4, group: 'Mått' },
     { key: 'web', label: 'Kil', kind: 'select', group: 'Uppbyggnad', options: [{ value: 'none', label: 'Ingen' }, { value: 'center', label: 'Mitt' }] },
+    { key: 'wall', label: 'Mot vägg', kind: 'toggle', group: 'Uppbyggnad', hint: 'Det lodräta benet skruvas i väggen. Välj skruv och plugg efter väggens material.' },
     { key: 'webThickness', label: 'Kiltjocklek', kind: 'number', unit: 'mm', min: 2.4, max: 20, step: 0.4, group: 'Uppbyggnad', when: (p) => p.web !== 'none' },
   ],
   bounds: bracketBox,

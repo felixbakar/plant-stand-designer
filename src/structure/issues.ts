@@ -108,12 +108,22 @@ function strengthIssues(a: Analysis, byId: Map<string, Component>, push: Push): 
 function stabilityIssues(project: Project, assembly: Assembly, a: Analysis, push: Push): void {
   const s = a.stability;
   if (!s || a.plantLoad + a.selfWeight === 0) return;
-  if (s.tipAngle < 5) {
-    push('error', 'tipping', [], 'Stället välter lätt', `Det räcker med ${Math.max(0, s.tipAngle).toFixed(0)}° lutning. Bredda foten eller flytta de tunga växterna längst ner.`);
+  // A stand that is screwed to the wall can not tip over.
+  const anchored = assembly.connections.some((r) => {
+    if (r.connection.kind !== 'flange') return false;
+    const { owner } = r.connection;
+    const b = project.components.find((c) => c.id === owner);
+    return b?.type === 'bracket' && b.params.wall;
+  });
+  const wall: Issue['fix'] = { label: 'Lägg till väggfästen', action: { type: 'wall-brackets' } };
+  if (anchored) {
+    // Nothing to report.
+  } else if (s.tipAngle < 5) {
+    push('error', 'tipping', [], 'Stället välter lätt', `Det räcker med ${Math.max(0, s.tipAngle).toFixed(0)}° lutning. Bredda foten, flytta de tunga växterna längst ner eller fäst stället i väggen.`, wall);
   } else if (s.tipAngle < 12) {
-    push('warning', 'tipping', [], 'Fäst stället i väggen', `Det välter vid ${s.tipAngle.toFixed(0)}° lutning eller när någon drar med ${kg(s.tipForce)} högst upp.`);
+    push('warning', 'tipping', [], 'Fäst stället i väggen', `Det välter vid ${s.tipAngle.toFixed(0)}° lutning eller när någon drar med ${kg(s.tipForce)} högst upp.`, wall);
   } else if (s.height > 4 * s.baseWidth) {
-    push('warning', 'tall', [], 'Högt och smalt', `Höjden är ${(s.height / s.baseWidth).toFixed(1).replace('.', ',')} gånger basens bredd. Fäst stället i väggen.`);
+    push('warning', 'tall', [], 'Högt och smalt', `Höjden är ${(s.height / s.baseWidth).toFixed(1).replace('.', ',')} gånger basens bredd. Fäst stället i väggen.`, wall);
   }
 
   // Racking: every storey with posts needs something stiff in both directions.
@@ -151,7 +161,7 @@ const ACCESSORIES = new Set<Component['type']>(['cableClip', 'ledMount', 'bracke
 
 /** Brackets, clips and feet that do not touch anything they can be screwed to. */
 function looseAccessories(components: Component[], assembly: Assembly, push: Push): void {
-  const wanted = (c: Component): number => (c.type === 'bracket' || c.type === 'brace' ? 2 : 1);
+  const wanted = (c: Component): number => ((c.type === 'bracket' && !c.params.wall) || c.type === 'brace' ? 2 : 1);
   for (const c of components) {
     if (!ACCESSORIES.has(c.type)) continue;
     const held = assembly.connections.filter((r) => r.connection.kind === 'flange' && r.connection.owner === c.id).length;

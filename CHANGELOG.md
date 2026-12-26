@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.4.0
+
+- Large plates are divided into fewer pieces. A 480 mm L-shaped tray now takes
+  three instead of five, which leaves fewer seams to seal.
+- Wall brackets, also offered as a repair when a stand tips easily.
+- The building guide explains how to glue and seal divided parts.
+
 ## 1.3.0
 
 - L-shaped plates with any corner open, and an L-shaped drip tray with one

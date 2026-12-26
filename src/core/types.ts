@@ -69,6 +69,8 @@ export interface BracketParams {
   thickness: number;
   web: 'none' | 'center' | 'full';
   webThickness: number;
+  /** The vertical flange is screwed to a wall instead of to a part. */
+  wall: boolean;
 }
 
 export interface BraceParams {

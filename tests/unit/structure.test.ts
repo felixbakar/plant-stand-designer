@@ -3,6 +3,8 @@ import { test } from 'node:test';
 import { buildAssembly } from '../../src/connections/assembly';
 import type { Component, Project } from '../../src/core/types';
 import { createComponent, createProject } from '../../src/model/factory';
+import { cornerPosts } from '../../src/model/generators';
+import { applyFix } from '../../src/model/operations';
 import { projectFromTemplate } from '../../src/model/templates';
 import { analyse } from '../../src/structure/analyse';
 import { convexHull, distribute, insideDistance } from '../../src/structure/reactions';
@@ -71,4 +73,16 @@ test('heat, PLA creep and overlaps are reported', () => {
 test('ribbed plates are stiffer per gram than thin solid ones', () => {
   const p = createComponent('platform').params;
   assert.ok(plateSection(p, 'x').inertia > plateSection({ ...p, ribbed: false, thickness: 8 }, 'x').inertia);
+});
+
+test('a tall stand is offered wall brackets, which settle the warning', () => {
+  const plates = [0, 268, 536, 804].map((z) => createComponent('platform', { position: [0, 0, z], params: { width: 160, depth: 160 } }));
+  const posts = plates.slice(1).flatMap((p, i) => cornerPosts(plates[i], p));
+  const p = createProject('tall', [...plates, ...posts]);
+  const issue = run(p).issues.find((i) => i.fix?.action.type === 'wall-brackets');
+  assert.ok(issue, 'warns about tipping');
+  Object.assign(p, applyFix(p, issue.fix!.action).project);
+  assert.equal(p.components.filter((c) => c.type === 'bracket').length, 2);
+  const after = run(p).issues.map((i) => i.id.split(':')[0]);
+  assert.ok(!after.some((k) => ['tipping', 'tall', 'unattached', 'overlap'].includes(k)), after.join());
 });

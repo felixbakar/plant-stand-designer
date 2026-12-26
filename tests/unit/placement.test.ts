@@ -105,3 +105,17 @@ function flood(mesh: Mesh, reach: number, start: [number, number] = [0, 0]): voi
   assert.ok(seen.size > 10000, `${seen.size} wet cells`);
   assert.equal(leaks, 0);
 }
+
+test('the L tray is divided into three pieces without thin strips, whichever corner is open', () => {
+  for (const notchCorner of ['fr', 'fl', 'br', 'bl'] as const) {
+    const tray = createComponent('platform', { params: { shape: 'l', width: 480, depth: 480, notchWidth: 240, notchDepth: 240, notchCorner, thickness: 12, ribbed: false, drainage: 'none', lip: 16, rails: 4 } });
+    const p = createProject('x', [tray]);
+    const parts = buildParts(assemblyRequests(p, buildAssembly(p)).get(tray.id)!.request);
+    assert.equal(parts.length, 3, notchCorner);
+    for (const part of parts) {
+      assert.ok(part.report.manifold && part.report.shells === 1);
+      assert.ok(part.printSize[0] <= 248.5 && part.printSize[1] <= 248.5, `${part.printSize}`);
+      assert.ok(part.report.volume > 5e5, `${part.label}: ${part.report.volume}`);
+    }
+  }
+});

@@ -254,6 +254,27 @@ export function addBrackets(components: Component[], assembly: Assembly, plateId
   return fresh.length > 0 ? append(components, fresh) : { components, added: [], reason: 'Plattformen har inga stolpar under sig, eller redan fästen.' };
 }
 
+/** Two brackets under the back edge of the highest plate, against the wall. */
+export function addWallBrackets(components: Component[]): Generated {
+  const levels = levelsOf(components);
+  const top = levels[levels.length - 1]?.plates.slice().sort((a, b) => b.position[1] + b.params.depth / 2 - a.position[1] - a.params.depth / 2)[0];
+  if (!top) return { components, added: [], reason: 'Lägg till en plattform först.' };
+  if (components.some((c) => c.type === 'bracket' && c.params.wall)) return { components, added: [], reason: 'Stället har redan väggfästen.' };
+  const taken = components.filter(isPost).filter((p) => Math.abs(p.position[2] + p.params.length - top.position[2]) < 1);
+  const free = (x: number): boolean => taken.every((p) => Math.abs(p.position[0] - x) > p.params.width / 2 + 17 || p.position[1] < top.position[1]);
+  const w = top.params.width;
+  const spot = [0.25, 0.2, 0.15, 0.1].find((f) => free(top.position[0] + w * f) && free(top.position[0] - w * f)) ?? 0.2;
+  const fresh = [-1, 1].map((s) =>
+    createComponent('bracket', {
+      name: 'Väggfäste',
+      position: [top.position[0] + s * w * spot, top.position[1] + top.params.depth / 2, top.position[2]],
+      rotation: [180, 0, 270],
+      params: { legA: 45, legB: 40, width: 30, wall: true },
+    }) as Component,
+  );
+  return append(components, fresh);
+}
+
 /** A new plate above the topmost one, with posts in its corners. */
 export function addLevel(components: Component[], gap = 200): Generated {
   const levels = levelsOf(components);
@@ -283,6 +304,8 @@ export function applyFix(project: Project, fix: Fix): FixResult {
       return from(addCentrePost(list, fix.platform));
     case 'side-beams':
       return from(addSideBeams(list, fix.axis));
+    case 'wall-brackets':
+      return from(addWallBrackets(list));
     case 'thicken':
       return thicken(list, fix.platform, fix.thickness);
     case 'resize-post':

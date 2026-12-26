@@ -5,13 +5,17 @@ import { buildGuide, type GuideStep } from '../model/guide';
 import { useDerived } from './derived';
 import { useProject } from './project';
 
-let steps: { assembly: Assembly; value: GuideStep[] } | null = null;
+let steps: { assembly: Assembly; parts: Map<string, BuiltPart[]>; value: GuideStep[] } | null = null;
 let numbers: { parts: Map<string, BuiltPart[]>; groups: PrintGroup[]; value: Map<string, number[]> } | null = null;
 
 /** Building steps for the open project, recomputed only when the joints change. */
 export function currentGuide(): GuideStep[] {
-  const { assembly } = useDerived.getState();
-  if (steps?.assembly !== assembly) steps = { assembly, value: buildGuide(useProject.getState().project.components, assembly) };
+  const { assembly, parts } = useDerived.getState();
+  if (steps?.assembly !== assembly || steps.parts !== parts) {
+    const { components } = useProject.getState().project;
+    const divided = new Set(components.filter((c) => c.type !== 'spacer' && (parts.get(c.id)?.length ?? 0) > 1).map((c) => c.id));
+    steps = { assembly, parts, value: buildGuide(components, assembly, divided) };
+  }
   return steps.value;
 }
 
