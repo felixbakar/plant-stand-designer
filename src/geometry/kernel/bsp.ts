@@ -59,15 +59,23 @@ function choosePlane(polys: Polygon[]): Plane {
   return best;
 }
 
+/** Far above any real part. Stops a runaway shape before it fills the memory. */
+const MAX_NODES = 300_000;
+
 export function buildBsp(polys: Polygon[]): BspNode | null {
   if (polys.length === 0) return null;
   const root: BspNode = { plane: choosePlane(polys), front: null, back: null };
   const stack: { node: BspNode; polys: Polygon[] }[] = [{ node: root, polys }];
+  let nodes = 0;
   while (stack.length > 0) {
+    if (++nodes > MAX_NODES) throw new Error('Formen är för komplicerad att räkna ut.');
     const { node, polys: list } = stack.pop()!;
     const front: Polygon[] = [];
     const back: Polygon[] = [];
     for (const p of list) {
+      // Welding may leave a polygon slightly off its own plane. It still counts
+      // as lying on it; otherwise it would be divided by that plane for ever.
+      if (p.plane === node.plane) continue;
       const r = splitPolygon(node.plane, p);
       if (r.side === Side.Front) front.push(p);
       else if (r.side === Side.Back) back.push(p);

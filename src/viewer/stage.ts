@@ -2,6 +2,7 @@ import { Color, PerspectiveCamera, PMREMGenerator, Scene, Vector3, WebGLRenderer
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { boxCenter, boxSize, boxValid, type Box3 } from '../core/math';
+import { isPhone, simpleGraphics } from '../state/device';
 import type { ViewPreset } from '../state/ui';
 import { addLights } from './scenery';
 
@@ -28,9 +29,10 @@ export class Stage {
   height = 1;
 
   constructor(readonly container: HTMLElement, private readonly beforeRender: () => void) {
-    this.renderer = new WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
-    this.renderer.shadowMap.enabled = true;
+    const simple = simpleGraphics();
+    this.renderer = new WebGLRenderer({ antialias: !simple, alpha: true, powerPreference: 'high-performance' });
+    this.renderer.setPixelRatio(Math.min(simple ? 1.5 : 2, window.devicePixelRatio || 1));
+    this.renderer.shadowMap.enabled = !simple;
     this.renderer.shadowMap.type = PCFShadowMap;
     this.renderer.toneMapping = ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.05;
@@ -46,13 +48,25 @@ export class Stage {
     this.controls.maxDistance = 9000;
     this.controls.zoomToCursor = true;
     this.controls.addEventListener('change', () => this.invalidate());
-    this.sun = addLights(this.scene);
+    this.sun = addLights(this.scene, isPhone() ? 1024 : 2048);
 
-    const pmrem = new PMREMGenerator(this.renderer);
-    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     this.scene.environmentIntensity = 0.45;
-    pmrem.dispose();
+    this.reflections();
+    // Phones may take the graphics context away while the app is in the background.
+    this.renderer.domElement.addEventListener('webglcontextrestored', () => {
+      this.reflections();
+      this.invalidate();
+    });
     this.resize();
+  }
+
+  private reflections(): void {
+    this.scene.environment?.dispose();
+    const pmrem = new PMREMGenerator(this.renderer);
+    const room = new RoomEnvironment();
+    this.scene.environment = pmrem.fromScene(room, 0.04).texture;
+    room.dispose();
+    pmrem.dispose();
   }
 
   invalidate = (): void => {

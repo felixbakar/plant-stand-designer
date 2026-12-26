@@ -33,6 +33,9 @@ export class GizmoView {
   }
 
   clear(): void {
+    this.group.traverse((o) => {
+      if (o instanceof Mesh) o.geometry.dispose();
+    });
     this.group.clear();
     this.hits.length = 0;
     this.scaled.length = 0;

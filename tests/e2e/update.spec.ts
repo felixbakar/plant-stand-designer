@@ -52,3 +52,43 @@ test('the L-shaped tray replaces three bottom plates', async ({ page }) => {
   await expect(page.getByRole('button', { name: /^Innermått mellan kanterna, 400/ })).toHaveCount(2);
   expect(errors).toEqual([]);
 });
+
+test('moving parts for a long time does not use more and more graphics memory', async ({ page }) => {
+  await openApp(page);
+  await select(page, 'Stolpe 2');
+  const move = async (steps: number): Promise<number> => {
+    await page.evaluate(async (n) => {
+      const s = window.__stand!.project.getState();
+      const id = s.selection[0];
+      for (let i = 0; i < n; i++) {
+        s.patchComponents([id], (c) => ({ ...c, position: [c.position[0] - 0.5, c.position[1], c.position[2]] }));
+        await new Promise((r) => setTimeout(r, 60));
+      }
+    }, steps);
+    await ready(page);
+    return page.evaluate(() => window.__stand!.viewport()!['stage'].renderer.info.memory.geometries);
+  };
+  const before = await move(4);
+  expect(await move(24)).toBeLessThanOrEqual(before + 12);
+});
+
+test('after a crash the graphics are simpler, and a project that keeps crashing stays closed', async ({ page }) => {
+  await openApp(page);
+  await select(page, 'Plattform 3');
+  await setNumber(page, 'Bredd', '222');
+  await page.waitForTimeout(900);
+  // A crashed page never gets to say that it was closed.
+  const restart = async (n: number): Promise<void> => {
+    await page.addInitScript((c) => sessionStorage.setItem('plant-stand-designer.session', JSON.stringify({ open: true, crashes: c, at: Date.now() })), n);
+    await page.reload();
+    await ready(page);
+  };
+  await restart(0);
+  await expect(page.locator('.update')).toContainText('stängdes oväntat');
+  expect((await component(page, 'Plattform 3')).params).toMatchObject({ width: 222 });
+  await restart(2);
+  await expect(page.locator('.update')).toContainText('projekt är kvar');
+  expect((await component(page, 'Plattform 3')).params).not.toMatchObject({ width: 222 });
+  await page.getByRole('button', { name: 'Mina projekt' }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+});

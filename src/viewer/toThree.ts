@@ -92,5 +92,14 @@ export function partGeometry(part: BuiltPart): PartGeometry {
   return out;
 }
 
+/** Frees the display buffers of a part. They are built again if it returns. */
+export function releaseGeometry(part: BuiltPart): void {
+  const g = cache.get(part);
+  if (!g) return;
+  g.surface.dispose();
+  g.edges.dispose();
+  cache.delete(part);
+}
+
 export const toMatrix4 = (m: Mat4, target = new Matrix4()): Matrix4 =>
   target.set(m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7], m[8], m[9], m[10], m[11], 0, 0, 0, 1);

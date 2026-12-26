@@ -11,6 +11,7 @@ import { analyse } from '../structure/analyse';
 import { estimatePart } from '../structure/estimate';
 import { MATERIALS } from '../structure/materials';
 import type { Analysis } from '../structure/types';
+import { workerCount } from './device';
 import { useProject } from './project';
 
 export interface DerivedState {
@@ -35,14 +36,24 @@ let client: GeometryClient | null = null;
 let requests = new Map<string, KeyedRequest>();
 let scheduled = 0;
 
+/** New shapes wait until a drag pauses this long. */
+const PAUSE = 160;
+let pause = 0;
+
 /** Rebuilds everything that follows from the project. Runs at most once per frame. */
 function refresh(): void {
   scheduled = 0;
-  const { project } = useProject.getState();
+  clearTimeout(pause);
+  const { project, live } = useProject.getState();
   const assembly = buildAssembly(project);
   requests = assemblyRequests(project, assembly);
-  const pending = client?.want(requests.values()) ?? 0;
-  useDerived.setState({ assembly, pending });
+  useDerived.setState({ assembly });
+  if (live) pause = window.setTimeout(evaluate, PAUSE);
+  else evaluate();
+}
+
+function evaluate(): void {
+  client?.want(requests.values());
   collect();
 }
 
@@ -83,13 +94,16 @@ function weights(project: Project, parts: Map<string, BuiltPart[]>): Map<string,
 /** Starts the background geometry work. Call once from the app. */
 export function startDerived(): void {
   if (client) return;
-  client = new GeometryClient(() => collect());
+  client = new GeometryClient(() => collect(), workerCount());
   let last = useProject.getState().project;
+  let dragging = false;
   useProject.subscribe((s) => {
     const p = s.project;
     const same = p === last || (p.components === last.components && p.joints === last.joints && p.defaultJoint === last.defaultJoint && p.printer === last.printer && p.material === last.material && p.environment === last.environment);
     last = p;
-    if (!same && scheduled === 0) scheduled = requestAnimationFrame(refresh);
+    const released = dragging && !s.live;
+    dragging = s.live;
+    if ((!same || released) && scheduled === 0) scheduled = requestAnimationFrame(refresh);
   });
   refresh();
 }

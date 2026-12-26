@@ -19,6 +19,7 @@ import { onKeyDown } from './shortcuts';
 import { StatusBar } from './StatusBar';
 import { Toasts } from './Toasts';
 import { Toolbar } from './Toolbar';
+import { CrashBanner } from './CrashBanner';
 import { UpdateBanner } from './UpdateBanner';
 import { ViewportHost } from './ViewportHost';
 
@@ -144,6 +145,7 @@ export function App(): JSX.Element {
   }, []);
   return (
     <div className="app">
+      <CrashBanner />
       <UpdateBanner />
       <Toolbar />
       {small ? <Mobile /> : <Desktop />}

@@ -53,12 +53,12 @@ export class Floor {
   }
 }
 
-export function addLights(scene: Scene): DirectionalLight {
+export function addLights(scene: Scene, shadowSize: number): DirectionalLight {
   scene.add(new HemisphereLight('#ffffff', '#b9c7c1', 1.15));
   const sun = new DirectionalLight('#fff6e8', 2.1);
   sun.position.set(-500, -700, 1100);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.mapSize.set(shadowSize, shadowSize);
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 1.2;
   const fill = new DirectionalLight('#dcebff', 0.55);
@@ -86,7 +86,16 @@ export class Plants {
   private readonly leaf = new MeshStandardMaterial({ color: '#3f7d4d', roughness: 0.6, side: 2 });
   private readonly leafShape = leafGeometry();
 
+  private drawn = '';
+
   update(components: Component[], visible: boolean): void {
+    const key = visible ? JSON.stringify(components.filter((c) => c.type === 'platform').map((c) => [c.position, c.rotation, c.params, c.hidden])) : '';
+    if (key === this.drawn) return;
+    this.drawn = key;
+    this.group.traverse((o) => {
+      if (o instanceof InstancedMesh) o.dispose();
+      else if (o instanceof Mesh) o.geometry.dispose();
+    });
     this.group.clear();
     if (!visible) return;
     const plates = components.filter((c) => c.type === 'platform' && !c.hidden);

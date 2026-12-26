@@ -44,7 +44,7 @@ export function draw(): string {
     const parts = buildParts(componentRequest(c, undefined, { ...project, printer: { ...project.printer, autoSplit: false } }).request).filter((p) => p.label !== 'sprint');
     const pose = POSE[c.type] ?? IDENTITY;
     const scene = new Scene();
-    addLights(scene);
+    addLights(scene, 2048);
     const group = new Group();
     for (const p of parts) {
       const g = partGeometry(p);

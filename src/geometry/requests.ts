@@ -6,9 +6,17 @@ import type { AnyRequest, ConnectorRequest, PartRequest } from './parts/types';
 
 const EMPTY: FeatureSet = { features: [], seats: [] };
 
-/** Rounds numbers so that equal parts in different places share one cache key. */
-const tidy = <T>(value: T): T =>
-  JSON.parse(JSON.stringify(value, (_, v: unknown) => (typeof v === 'number' ? round(v, 5) : v))) as T;
+/**
+ * Rounds numbers so that equal parts in different places share one cache key.
+ * Poses keep more digits: with five, a turned hole ends up a few thousandths
+ * of a millimetre off, which is enough to open a seam in the mesh.
+ */
+function tidy<T>(value: T, digits = 5): T {
+  if (typeof value === 'number') return (round(value, digits) + 0) as T;
+  if (Array.isArray(value)) return value.map((v: unknown) => tidy(v, digits)) as T;
+  if (value === null || typeof value !== 'object') return value;
+  return Object.fromEntries(Object.entries(value).filter(([, v]) => v !== undefined).map(([k, v]) => [k, tidy(v, k === 'm' || k === 'print' ? 10 : digits)])) as T;
+}
 
 export interface KeyedRequest {
   key: string;

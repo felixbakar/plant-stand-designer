@@ -1,5 +1,6 @@
 import { createRoot } from 'react-dom/client';
 import { startDerived } from './state/derived';
+import { skipLastProject, watchForCrash } from './state/device';
 import { checkForUpdate, watchForUpdates } from './state/update';
 import { useProject } from './state/project';
 import { lastProject } from './storage/projects';
@@ -29,8 +30,9 @@ async function enableOffline(): Promise<void> {
 }
 
 async function start(): Promise<void> {
+  watchForCrash();
   try {
-    const stored = await lastProject();
+    const stored = skipLastProject() ? null : await lastProject();
     if (stored) useProject.getState().open(stored);
   } catch (e) {
     // Without storage the app still works; saving reports the problem.

@@ -1,6 +1,6 @@
 {
   "name": "plant-stand-designer",
-  "version": "1.7.0",
+  "version": "1.7.1",
   "private": true,
   "type": "module",
   "description": "Modular plant stand CAD in the browser: design, check and export 3D-printable parts.",

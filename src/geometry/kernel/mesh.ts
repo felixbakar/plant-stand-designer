@@ -375,6 +375,8 @@ export function meshToSolid(mesh: Mesh): Solid {
   const out: Solid = [];
   const p = mesh.positions;
   const planes = new Map<number, Plane>();
+  /** The largest triangle of a face gives the most exact plane. */
+  const sizes = new Map<number, number>();
   for (let t = 0; t < mesh.indices.length; t += 3) {
     const v = [0, 1, 2].map((k): Vec3 => {
       const i = mesh.indices[t + k] * 3;
@@ -394,11 +396,16 @@ export function meshToSolid(mesh: Mesh): Solid {
     if (l < 1e-9) continue;
     let plane = planes.get(g);
     if (!plane) {
+      plane = { n: [0, 0, 0], w: 0 };
+      planes.set(g, plane);
+    }
+    if (l > (sizes.get(g) ?? 0)) {
+      sizes.set(g, l);
       nx /= l;
       ny /= l;
       nz /= l;
-      plane = { n: [nx, ny, nz], w: nx * v[0][0] + ny * v[0][1] + nz * v[0][2] };
-      planes.set(g, plane);
+      plane.n = [nx, ny, nz];
+      plane.w = nx * v[0][0] + ny * v[0][1] + nz * v[0][2];
     }
     out.push({ v, plane });
   }

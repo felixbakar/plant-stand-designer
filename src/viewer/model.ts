@@ -6,7 +6,7 @@ import { componentBounds } from '../library/bounds';
 import { definitionOf } from '../library/definitions';
 import type { BuiltPart } from '../geometry/build';
 import type { MaterialSet } from './materials';
-import { partGeometry, toMatrix4 } from './toThree';
+import { partGeometry, releaseGeometry, toMatrix4 } from './toThree';
 
 interface View {
   group: Group;
@@ -22,6 +22,8 @@ export class ModelView {
   readonly group = new Group();
   private readonly components = new Map<string, View>();
   private readonly connectors = new Map<string, View>();
+  /** How many views draw each part. Equal parts share their buffers. */
+  private readonly uses = new Map<BuiltPart, number>();
   private bounds: Box3 = { min: [0, 0, 0], max: [0, 0, 0] };
 
   constructor(private readonly materials: MaterialSet) {}
@@ -91,6 +93,9 @@ export class ModelView {
   }
 
   private fill(v: View, parts: BuiltPart[] | null, c: Component | null): void {
+    // Taken before the old ones are released, so that shared buffers survive.
+    for (const p of parts ?? []) this.uses.set(p, (this.uses.get(p) ?? 0) + 1);
+    this.release(v);
     v.group.clear();
     v.meshes = [];
     v.edges = [];
@@ -118,9 +123,29 @@ export class ModelView {
     }
   }
 
+  /**
+   * Graphics memory is not garbage collected in time: moving a post rebuilds
+   * the plate under it at every step, which used to fill up a phone.
+   */
+  private release(v: View): void {
+    if (!v.parts) {
+      for (const o of [...v.meshes, ...v.edges]) o.geometry.dispose();
+      return;
+    }
+    for (const p of v.parts) {
+      const left = (this.uses.get(p) ?? 1) - 1;
+      if (left > 0) this.uses.set(p, left);
+      else {
+        this.uses.delete(p);
+        releaseGeometry(p);
+      }
+    }
+  }
+
   private prune(map: Map<string, View>, keep: Set<string>): void {
     for (const [id, v] of map) {
       if (keep.has(id)) continue;
+      this.release(v);
       this.group.remove(v.group);
       map.delete(id);
     }

@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.7.1
+
+- Fixed the page crashing after a part was turned. A rounding error made the
+  geometry kernel divide the same face for ever until the memory ran out.
+- Turned parts keep exact poses, which closes small seams in their meshes.
+- Graphics buffers are freed when a part is rebuilt. They used to pile up while
+  a part was moved.
+- Shapes are rebuilt when a drag pauses instead of at every step, the shape
+  cache has a size limit, and idle workers are closed.
+- If the browser does close the page, the next start uses simpler graphics, and
+  after repeated crashes the project is not opened by itself.
+
 ## 1.7.0
 
 - The check finds posts that stand a few millimetres out of line and straightens
