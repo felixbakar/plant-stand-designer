@@ -75,7 +75,7 @@ test('work survives a reload, and saving keeps versions with a specification', a
 test('projects: new from template, save as, rename, duplicate, open, delete', async ({ page }) => {
   const errors = await openApp(page);
   await page.getByRole('button', { name: 'Nytt projekt' }).click();
-  await page.getByRole('radio', { name: /L-form/ }).click();
+  await page.getByRole('radio', { name: /Två armar/ }).click();
   await page.getByRole('textbox', { name: 'Namn' }).last().fill('Hörnet');
   await page.getByRole('button', { name: 'Skapa projekt' }).click();
   await ready(page);

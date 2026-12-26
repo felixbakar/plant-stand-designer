@@ -1,13 +1,18 @@
 import { useMemo, type JSX } from 'react';
-import { poseMatrix, transformPoint, type Vec3 } from '../core/math';
+import { poseMatrix, transformPoint, type Box3, type Vec3 } from '../core/math';
 import { definitionOf } from '../library/definitions';
+import { plateRects } from '../library/plateShape';
 import type { Template } from '../model/templates';
 
 /** Isometric line drawing of a template, from the actual component boxes. */
 export function TemplatePreview({ template }: { template: Template }): JSX.Element {
   const drawing = useMemo(() => {
-    const faces = template.build().flatMap((c) => {
-      const b = definitionOf(c.type).bounds(c.params as never);
+    const boxes = template.build().flatMap((c) => {
+      const whole = definitionOf(c.type).bounds(c.params as never);
+      if (c.type !== 'platform' || c.params.shape !== 'l') return [{ c, b: whole }];
+      return plateRects(c.params).map((r): { c: typeof c; b: Box3 } => ({ c, b: { min: [r[0], r[2], 0], max: [r[1], r[3], whole.max[2]] } }));
+    });
+    const faces = boxes.flatMap(({ c, b }) => {
       const m = poseMatrix(c.position, c.rotation);
       const v = (x: 0 | 1, y: 0 | 1, z: 0 | 1): Vec3 =>
         transformPoint(m, [x ? b.max[0] : b.min[0], y ? b.max[1] : b.min[1], z ? b.max[2] : b.min[2]]);

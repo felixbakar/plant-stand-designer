@@ -2,6 +2,7 @@ import { invertRigid, poseMatrix, round, transformBox, transformPoint } from '..
 import type { Component, ComponentOf, Project } from '../core/types';
 import type { Assembly } from '../connections/types';
 import { definitionOf } from '../library/definitions';
+import { plateCentre, plateOutline } from '../library/plateShape';
 import { findIssues } from './issues';
 import { traceLoads, type LoadPath } from './loadPath';
 import { allowableStress, creepFactor, MATERIALS } from './materials';
@@ -144,6 +145,10 @@ function checkStability(components: Component[], path: LoadPath, weight: (id: st
     const b = transformBox(m, definitionOf(comp.type).bounds(comp.params as never));
     top = Math.max(top, b.max[2]);
     const mid = [(b.min[0] + b.max[0]) / 2, (b.min[1] + b.max[1]) / 2, (b.min[2] + b.max[2]) / 2];
+    if (comp.type === 'platform') {
+      const [cx, cy] = plateCentre(comp.params);
+      [mid[0], mid[1]] = transformPoint(m, [cx, cy, 0]);
+    }
     const add = (kg: number, at: number[]): void => {
       sum += kg;
       for (let i = 0; i < 3; i++) c[i] += kg * at[i];
@@ -152,11 +157,10 @@ function checkStability(components: Component[], path: LoadPath, weight: (id: st
     if (comp.type === 'platform') add(comp.params.load, [mid[0], mid[1], b.max[2] + PLANT_CENTRE]);
     if (path.onGround.has(comp.id)) {
       const p = definitionOf(comp.type).bounds(comp.params as never);
-      for (const x of [p.min[0], p.max[0]]) {
-        for (const y of [p.min[1], p.max[1]]) {
-          const w = transformPoint(m, [x, y, p.min[2]]);
-          base.push({ x: w[0], y: w[1] });
-        }
+      const feet = comp.type === 'platform' ? plateOutline(comp.params) : [p.min[0], p.max[0]].flatMap((x) => [p.min[1], p.max[1]].map((y): [number, number] => [x, y]));
+      for (const [x, y] of feet) {
+        const w = transformPoint(m, [x, y, p.min[2]]);
+        base.push({ x: w[0], y: w[1] });
       }
     }
   }

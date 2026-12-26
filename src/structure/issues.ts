@@ -2,6 +2,7 @@ import { boxesOverlap, poseMatrix, transformBox, type Box3 } from '../core/math'
 import type { Component, ComponentOf, Project } from '../core/types';
 import type { Assembly } from '../connections/types';
 import { definitionOf } from '../library/definitions';
+import { plateRects } from '../library/plateShape';
 import { engagement } from '../connections/builder';
 import type { LoadPath } from './loadPath';
 import { MATERIALS } from './materials';
@@ -24,6 +25,7 @@ export function findIssues(project: Project, assembly: Assembly, path: LoadPath,
   environmentIssues(project, push);
   jointIssues(assembly, byId, push);
   looseAccessories(project.components, assembly, push);
+  trayIssues(project, push);
   halfHeldBeams(project.components, assembly, push);
   overlapIssues(project.components, assembly, push);
 
@@ -177,6 +179,17 @@ function jointIssues(assembly: Assembly, byId: Map<string, Component>, push: Pus
   }
 }
 
+/** Trays that are printed in pieces do not hold water by themselves. */
+function trayIssues(project: Project, push: Push): void {
+  const [bx, by] = project.printer.bed;
+  for (const c of project.components) {
+    if (c.type !== 'platform' || c.params.lip <= 0 || c.params.drainage !== 'none' || !project.printer.autoSplit) continue;
+    const { width: w, depth: d } = c.params;
+    const fits = (w <= bx - 8 && d <= by - 8) || (w <= by - 8 && d <= bx - 8);
+    if (!fits) push('info', 'tray-seams', [c.id], `Täta skarvarna i ${c.name}`, 'Den är större än skrivbädden och skrivs ut i delar. Limma ihop dem, stryk våtrumssilikon i skarvarna och provfyll med vatten innan den används.');
+  }
+}
+
 /** Beams that reach a post at one end only. */
 function halfHeldBeams(components: Component[], assembly: Assembly, push: Push): void {
   for (const c of components) {
@@ -196,7 +209,12 @@ function overlapIssues(components: Component[], assembly: Assembly, push: Push):
     const m = r.connection.members;
     for (const a of m) for (const b of m) if (a !== b) joined.add(`${a}|${b}`);
   }
-  const boxes = components.map((c): Box3 => transformBox(poseMatrix(c.position, c.rotation), definitionOf(c.type).bounds(c.params as never)));
+  // An L-shaped plate is two boxes; its cut-out is free space.
+  const boxes = components.map((c): Box3[] => {
+    const b = definitionOf(c.type).bounds(c.params as never);
+    const own = c.type === 'platform' ? plateRects(c.params).map((r): Box3 => ({ min: [r[0], r[2], 0], max: [r[1], r[3], c.params.thickness] })) : [b];
+    return own.map((x) => transformBox(poseMatrix(c.position, c.rotation), x));
+  });
   // Brackets and clips are mostly empty space; their bounds say little.
   const solid = (c: Component): boolean => c.type === 'platform' || c.type === 'post' || c.type === 'beam' || c.type === 'spacer' || c.type === 'coupling';
   const square = (c: Component): boolean => c.rotation.every((r) => Math.abs(r % 90) < 0.01);
@@ -205,7 +223,7 @@ function overlapIssues(components: Component[], assembly: Assembly, push: Push):
       const a = components[i];
       const b = components[j];
       if (!solid(a) || !solid(b) || !square(a) || !square(b)) continue;
-      if (joined.has(`${a.id}|${b.id}`) || !boxesOverlap(boxes[i], boxes[j], 1)) continue;
+      if (joined.has(`${a.id}|${b.id}`) || !boxes[i].some((x) => boxes[j].some((y) => boxesOverlap(x, y, 1)))) continue;
       push('warning', 'overlap', [a.id, b.id], `${a.name} och ${b.name} krockar`, 'Delarna tar upp samma plats utan att sitta ihop. Flytta den ena.', { label: 'Visa delarna', action: { type: 'select', ids: [a.id, b.id] } });
     }
   }

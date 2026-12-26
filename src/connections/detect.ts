@@ -2,10 +2,11 @@ import {
   boxesOverlap, dot, frame, invertRigid, multiply, poseMatrix, transformBox, transformDir, transformPoint,
   type Box3, type Mat4, type Vec3,
 } from '../core/math';
-import type { Component } from '../core/types';
+import type { Component, PlatformParams } from '../core/types';
 import { definitionOf } from '../library/definitions';
 import type { BarEnd, Flange, Socket } from '../library/types';
 import { spread } from '../library/accessories';
+import { onPlate, sideRange } from '../library/plateShape';
 import type { Connection, EndRef } from './types';
 
 /** Faces closer than this count as touching. */
@@ -53,7 +54,9 @@ interface FaceHit {
 const near = (a: Box3, b: Box3): boolean => boxesOverlap(a, b, -CONTACT - 0.5);
 
 /** Finds the box face that a point touches when moving along a direction. */
-function hitFace(box: Box3, inv: Mat4, origin: Vec3, dir: Vec3, inset: number): FaceHit | null {
+function hitFace(host: Placed, origin: Vec3, dir: Vec3, inset: number): FaceHit | null {
+  const box = host.receiver!;
+  const inv = host.inv;
   const p = transformPoint(inv, origin);
   const d = transformDir(inv, dir);
   for (const axis of [0, 1, 2] as const) {
@@ -64,6 +67,7 @@ function hitFace(box: Box3, inv: Mat4, origin: Vec3, dir: Vec3, inset: number): 
     for (const o of [0, 1, 2]) {
       if (o !== axis && (p[o] < box.min[o] + inset || p[o] > box.max[o] - inset)) return null;
     }
+    if (host.c.type === 'platform' && axis === 2 && !onPlate(host.c.params, p[0], p[1], inset)) return null;
     return { axis, sign, point: p, depth: box.max[axis] - box.min[axis] };
   }
   return null;
@@ -142,7 +146,7 @@ function detectPlatformEnds(placed: Placed[], ends: WorldEnd[], out: Connection[
     const bottom: (WorldEnd & { hit: FaceHit })[] = [];
     for (const e of ends) {
       if (used.has(endKey(e.p.c.id, e.end)) || !near(e.p.bounds, plate.bounds)) continue;
-      const hit = hitFace(plate.receiver, plate.inv, originOf(e.m), colOf(e.m, 2), Math.min(e.end.w, e.end.d) * 0.3);
+      const hit = hitFace(plate, originOf(e.m), colOf(e.m, 2), Math.min(e.end.w, e.end.d) * 0.3);
       if (hit?.axis === 2) (hit.sign > 0 ? top : bottom).push({ ...e, hit });
     }
     const up = colOf(plate.m, 2);
@@ -229,7 +233,7 @@ function detectTees(placed: Placed[], ends: WorldEnd[], out: Connection[], used:
     if (used.has(endKey(e.p.c.id, e.end))) continue;
     for (const host of placed) {
       if (host === e.p || !isBar(host.c) || !host.receiver || !near(e.p.bounds, host.bounds)) continue;
-      const hit = hitFace(host.receiver, host.inv, originOf(e.m), colOf(e.m, 2), 0);
+      const hit = hitFace(host, originOf(e.m), colOf(e.m, 2), 0);
       if (!hit || hit.axis === barAxis(host.c)) continue;
       const box = host.receiver;
       const along = barAxis(host.c);
@@ -267,8 +271,7 @@ function detectThrough(placed: Placed[], out: Connection[]): void {
       const x = local[3];
       const y = local[7];
       const r = Math.min(bar.c.params.width, bar.c.params.depth) / 2 + 4;
-      const b = plate.receiver;
-      if (x < b.min[0] + r || x > b.max[0] - r || y < b.min[1] + r || y > b.max[1] - r) continue;
+      if (!onPlate(plate.c.params, x, y, r)) continue;
       out.push({
         key: `through:${plate.c.id}:${bar.c.id}`,
         kind: 'through',
@@ -305,7 +308,7 @@ function detectBeamPlatforms(placed: Placed[], out: Connection[]): void {
       let to = -Infinity;
       for (let x = -bp.length / 2; x <= bp.length / 2; x += 2) {
         const q = transformPoint(local, [x, 0, 0]);
-        if (q[0] >= -plate.receiver.max[0] + inset && q[0] <= plate.receiver.max[0] - inset && q[1] >= -plate.receiver.max[1] + inset && q[1] <= plate.receiver.max[1] - inset) {
+        if (onPlate(plate.c.params, q[0], q[1], inset)) {
           from = Math.min(from, x);
           to = Math.max(to, x);
         }
@@ -347,8 +350,10 @@ function detectEdges(placed: Placed[], out: Connection[]): void {
           const gap = sign > 0 ? rb.min[axis] - ra.max[axis] : ra.min[axis] - rb.max[axis];
           if (Math.abs(gap) > CONTACT) continue;
           const o = axis === 0 ? 1 : 0;
-          const lo = Math.max(ra.min[o], rb.min[o]);
-          const hi = Math.min(ra.max[o], rb.max[o]);
+          const [a0, a1] = sideRange(a.c.params as PlatformParams, axis, sign);
+          const [b0, b1] = facingRange(b, local, axis, sign);
+          const lo = Math.max(a0, b0);
+          const hi = Math.min(a1, b1);
           if (hi - lo < 50) continue;
           const at: Vec3 = [0, 0, 0];
           at[axis] = sign > 0 ? ra.max[axis] : ra.min[axis];
@@ -371,6 +376,19 @@ function detectEdges(placed: Placed[], out: Connection[]): void {
   }
 }
 
+/** The neighbour's side that faces plate A, as a range in A's space. */
+function facingRange(b: Placed, local: Mat4, axis: 0 | 1, sign: 1 | -1): [number, number] {
+  const dir: Vec3 = [0, 0, 0];
+  dir[axis] = -sign;
+  const d = transformDir(invertRigid(local), dir);
+  const own = Math.abs(d[0]) > 0.5 ? 0 : 1;
+  const side = d[own] > 0 ? 1 : -1;
+  const p = b.c.params as PlatformParams;
+  const at = (side * (own === 0 ? p.width : p.depth)) / 2;
+  const ends = sideRange(p, own, side).map((v) => transformPoint(local, own === 0 ? [at, v, 0] : [v, at, 0])[axis === 0 ? 1 : 0]);
+  return [Math.min(...ends), Math.max(...ends)];
+}
+
 function detectFlanges(placed: Placed[], out: Connection[]): void {
   for (const owner of placed) {
     for (const flange of owner.flanges) {
@@ -381,7 +399,7 @@ function detectFlanges(placed: Placed[], out: Connection[]): void {
         const at = transformPoint(fm, [h[0], h[1], 0]);
         for (const mate of placed) {
           if (mate === owner || !mate.receiver || !near(owner.bounds, mate.bounds)) continue;
-          const hit = hitFace(mate.receiver, mate.inv, at, dir, 5);
+          const hit = hitFace(mate, at, dir, 5);
           if (!hit) continue;
           const entry = byMate.get(mate.c.id) ?? { holes: [], depth: hit.depth };
           entry.holes.push(h);

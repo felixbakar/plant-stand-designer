@@ -5,6 +5,12 @@ import type { Mat4, Vec3 } from './math';
 /* ------------------------------------------------------------------ */
 
 export interface PlatformParams {
+  shape: 'rect' | 'l';
+  /** Size of the missing corner of an L-shape. */
+  notchWidth: number;
+  notchDepth: number;
+  /** Which corner is missing: front/back, left/right. */
+  notchCorner: 'fr' | 'fl' | 'br' | 'bl';
   width: number;
   depth: number;
   /** Total height of the plate including ribs. */

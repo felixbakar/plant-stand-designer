@@ -3,10 +3,12 @@ import { test } from 'node:test';
 import { buildAssembly } from '../../src/connections/assembly';
 import { buildParts } from '../../src/geometry/build';
 import { pointInside } from '../../src/geometry/kernel/bsp';
-import { meshToSolid } from '../../src/geometry/kernel/mesh';
+import { meshToSolid, type Mesh } from '../../src/geometry/kernel/mesh';
 import { assemblyRequests } from '../../src/geometry/requests';
 import { CATALOG } from '../../src/library/catalog';
 import { placeNew } from '../../src/model/placement';
+import { createComponent, createProject } from '../../src/model/factory';
+import { cornerPosts } from '../../src/model/generators';
 import { projectFromTemplate } from '../../src/model/templates';
 import { analyse } from '../../src/structure/analyse';
 
@@ -42,14 +44,54 @@ test('the drip tray replaces the bottom plate and holds water around the posts',
   const tray = p.components.find((c) => c.id === g.added[0])!;
   const [part] = buildParts(assemblyRequests(p, a).get(tray.id)!.request);
   assert.ok(part.report.manifold);
+  flood(part.mesh, 118);
+});
+
+test('an L-shaped tray replaces one or three floor plates and has no leaks', () => {
+  const base = CATALOG.find((c) => c.id === 'platform-base-l')!;
+  for (const id of ['three', 'l-shape'] as const) {
+    const p = projectFromTemplate(id, 'x');
+    p.printer = { ...p.printer, autoSplit: false };
+    const g = placeNew(base, p.components, []);
+    p.components = g.components;
+    const a = buildAssembly(p);
+    const tray = p.components.find((c) => c.id === g.added[0])!;
+    assert.ok(tray.type === 'platform');
+    assert.deepEqual([tray.params.width, tray.params.depth, tray.params.notchWidth, tray.params.notchDepth, tray.params.notchCorner], [480, 480, 240, 240, 'fr']);
+    assert.deepEqual(tray.position, [120, -120, 0]);
+    assert.equal(a.connections.filter((c) => c.connection.members.includes(tray.id)).length, id === 'three' ? 4 : 12);
+    assert.deepEqual(analyse(p, a).issues.filter((i) => i.severity !== 'info').map((i) => i.title), []);
+    const [part] = buildParts(assemblyRequests(p, a).get(tray.id)!.request);
+    assert.ok(part.report.manifold);
+    flood(part.mesh, 238, [-100, 100]);
+  }
+});
+
+test('posts fit in all six corners of an L, for every open corner', () => {
+  for (const notchCorner of ['fr', 'fl', 'br', 'bl'] as const) {
+    const params = { shape: 'l' as const, width: 420, depth: 380, notchWidth: 200, notchDepth: 160, notchCorner };
+    const low = createComponent('platform', { params: { ...params, lip: 14, drainage: 'none', rails: 3 } });
+    const high = createComponent('platform', { position: [0, 0, 218], params });
+    const posts = cornerPosts(low, high);
+    const p = createProject('x', [low, high, ...posts]);
+    const a = buildAssembly(p);
+    assert.equal(posts.length, 6);
+    assert.equal(a.connections.filter((c) => c.connection.kind === 'post-platform').length, 12, notchCorner);
+    assert.deepEqual(analyse(p, a).issues.filter((i) => i.severity === 'error').map((i) => i.title), []);
+    for (const [key, { request }] of assemblyRequests(p, a)) for (const part of buildParts(request)) assert.ok(part.report.manifold, `${notchCorner} ${key} ${part.label}`);
+  }
+});
+
+/** Walks over the tray just below the rim; no wet spot may have a hole under it. */
+function flood(mesh: Mesh, reach: number, start: [number, number] = [0, 0]): void {
   // Flood the tray to just below the rim: water may reach every spot on the
   // deck but none of the openings through it.
-  const solid = meshToSolid(part.mesh);
+  const solid = meshToSolid(mesh);
   const inside = (x: number, y: number, z: number): boolean => pointInside(solid, [x, y, z]);
-  const step = 1.55;
-  const n = Math.floor(118 / step);
+  const step = reach > 200 ? 2.9 : 1.55;
+  const n = Math.floor(reach / step);
   const seen = new Set<number>();
-  const queue: [number, number][] = [[0, 0]];
+  const queue: [number, number][] = [[Math.round(start[0] / step), Math.round(start[1] / step)]];
   let leaks = 0;
   while (queue.length > 0) {
     const [i, j] = queue.pop()!;
@@ -62,4 +104,4 @@ test('the drip tray replaces the bottom plate and holds water around the posts',
   }
   assert.ok(seen.size > 10000, `${seen.size} wet cells`);
   assert.equal(leaks, 0);
-});
+}

@@ -70,6 +70,10 @@ test('side by side plates, keys and split tiles do not overlap', () => {
   assert.deepEqual(clashes(big), []);
 });
 
+test('an L-shaped drip tray in pieces fits its posts and tiles', () => {
+  assert.deepEqual(clashes(projectFromTemplate('l-tray', 'x')), []);
+});
+
 test('accessories screw onto posts and plates without overlap', () => {
   const plate = createComponent('platform', { name: 'plate', position: [0, 0, 200] });
   const post = createComponent('post', { name: 'post', position: [100, 0, 0], params: { length: 200 } });

@@ -31,3 +31,17 @@ test('the drip tray replaces the bottom plate', async ({ page }) => {
   await expect(page.locator('.status')).toContainText('Inga problem');
   await expect(page.locator('.status')).toContainText('448');
 });
+
+test('the L-shaped tray replaces three bottom plates', async ({ page }) => {
+  const errors = await openApp(page);
+  await page.getByRole('button', { name: 'Nytt projekt' }).click();
+  await page.getByRole('radio', { name: /Två armar/ }).click();
+  await page.getByRole('button', { name: 'Skapa projekt' }).click();
+  await ready(page);
+  await page.locator('.tile', { hasText: 'L-botten' }).click();
+  await ready(page);
+  await expect(page.locator('.toast')).toContainText('utbytta mot en');
+  expect((await component(page, 'L-botten med droppkant 1')).params).toMatchObject({ shape: 'l', width: 480, notchWidth: 240 });
+  await expect(page.locator('.status')).toContainText('Inga problem');
+  expect(errors).toEqual([]);
+});

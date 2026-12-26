@@ -10,6 +10,7 @@ export interface Template {
 }
 
 const T = 18;
+const TRAY = 12;
 const LEVELS = [0, 218, 436];
 
 export const TEMPLATES: Template[] = [
@@ -38,6 +39,21 @@ export const TEMPLATES: Template[] = [
       ...tower({ width: 240, depth: 240, levels: [0, 218], at: [240, 0] }),
       ...tower({ width: 240, depth: 240, levels: [0, 218], at: [0, -240] }),
     ],
+  },
+  {
+    id: 'l-tray',
+    label: 'L-form med droppkant',
+    description: 'En sammanhängande L-botten som samlar upp vatten.',
+    build: () => {
+      const low = 200 + TRAY;
+      const tray = createComponent('platform', {
+        name: 'L-botten med droppkant',
+        position: [120, -120, 0],
+        params: { shape: 'l', width: 480, depth: 480, notchWidth: 240, notchDepth: 240, notchCorner: 'fr', thickness: TRAY, ribbed: false, drainage: 'none', lip: 16, rails: 4, load: 15 },
+      });
+      const plates = [[0, 0, low], [240, 0, low], [0, -240, low], [0, 0, low + 218]].map((p) => createComponent('platform', { position: p as [number, number, number] }));
+      return [tray, ...plates, ...plates.slice(0, 3).flatMap((p) => cornerPosts(tray, p)), ...cornerPosts(plates[0], plates[3])];
+    },
   },
   {
     id: 'u-shape',

@@ -1,5 +1,6 @@
 import type { PlatformParams, Seat } from '../core/types';
 import { subtract, union, type Solid } from './kernel/csg';
+import { onPlate } from '../library/plateShape';
 import { simplify } from './kernel/mesh';
 import { box, prism } from './primitives';
 
@@ -68,7 +69,10 @@ export function planSplit(p: PlatformParams, seats: Seat[], bed: [number, number
             const [a0, a1, b0, b1] = axis === 0 ? s : [s[2], s[3], s[0], s[1]];
             return at + TAB.reach > a0 && at - 2 < a1 && along + TAB.wide / 2 > b0 && along - TAB.wide / 2 < b1;
           });
-          if (!clash) tabs.push({ axis, at, along });
+          const here = axis === 0 ? [at - 6, along] : [along, at - 6];
+          const there = axis === 0 ? [at + TAB.reach, along] : [along, at + TAB.reach];
+          const solid = [here, there].every(([x, y]) => onPlate(p, x, y, TAB.wide / 2));
+          if (!clash && solid) tabs.push({ axis, at, along });
         }
       }
     }
@@ -139,6 +143,7 @@ export function tileSolid(solid: Solid, plan: SplitPlan, p: PlatformParams, clea
   let tiles = [{ s: solid, label: '' }];
   tiles = cut(tiles, 0, plan.xs, 'ABCDEFGHIJ');
   tiles = cut(tiles, 1, plan.ys, '123456789');
-  return tiles.map((t) => ({ label: `del ${t.label}`, solid: simplify(t.s) }));
+  // The missing corner of an L-shape can leave a tile without material.
+  return tiles.filter((t) => t.s.length > 0).map((t) => ({ label: `del ${t.label}`, solid: simplify(t.s) }));
 }
 

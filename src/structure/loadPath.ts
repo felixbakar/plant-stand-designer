@@ -2,6 +2,7 @@ import { invertRigid, multiply, poseMatrix, transformBox, transformPoint, type M
 import type { Component } from '../core/types';
 import type { Assembly, ResolvedConnection } from '../connections/types';
 import { definitionOf } from '../library/definitions';
+import { plateCentre } from '../library/plateShape';
 import { distribute, type Point } from './reactions';
 
 export const GROUND = 'ground';
@@ -145,7 +146,8 @@ function solve(
     const own = loads.get(c.id)!;
     const m = matrices.get(c.id)!;
     const local = definitionOf(c.type).bounds(c.params as never);
-    const mid = transformPoint(m, [(local.min[0] + local.max[0]) / 2, (local.min[1] + local.max[1]) / 2, (local.min[2] + local.max[2]) / 2]);
+    const [cx, cy] = c.type === 'platform' ? plateCentre(c.params) : [(local.min[0] + local.max[0]) / 2, (local.min[1] + local.max[1]) / 2];
+    const mid = transformPoint(m, [cx, cy, (local.min[2] + local.max[2]) / 2]);
     own.push({ at: { x: mid[0], y: mid[1] }, force: weight(c.id) * G });
     if (c.type === 'platform') own.push({ at: { x: mid[0], y: mid[1] }, force: c.params.load * G });
   }

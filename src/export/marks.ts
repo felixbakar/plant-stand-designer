@@ -1,6 +1,7 @@
 import { compose, rotationX, rotationY, rotationZ, translation, type Mat4 } from '../core/math';
 import type { Component } from '../core/types';
 import { tenonSize } from '../connections/builder';
+import { onPlate } from '../library/plateShape';
 import type { BuiltPart } from '../geometry/build';
 import { subtract, transformSolid, type Solid } from '../geometry/kernel/csg';
 import { meshToSolid, simplify, toMesh, type Mesh } from '../geometry/kernel/mesh';
@@ -89,7 +90,7 @@ function spots(c: Component): Spot[] {
     for (let x = 0; x < p.width / 2 - 14; x += step) {
       for (const sx of x === 0 ? [1] : [1, -1]) {
         for (let y = 0; y < p.depth / 2 - 14; y += step) {
-          for (const sy of y === 0 ? [1] : [1, -1]) out.push({ m: compose(translation(sx * x, sy * y, under), rotationX(180)), height });
+          for (const sy of y === 0 ? [1] : [1, -1]) if (onPlate(p, sx * x, sy * y, 12)) out.push({ m: compose(translation(sx * x, sy * y, under), rotationX(180)), height });
         }
       }
     }

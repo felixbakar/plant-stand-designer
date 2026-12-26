@@ -1,4 +1,5 @@
 import type { PlatformParams } from '../core/types';
+import { plateOutline } from '../library/plateShape';
 import { convexHull, insideDistance, type Point } from './reactions';
 
 export interface Spans {
@@ -24,7 +25,7 @@ export function plateSpans(p: PlatformParams, supports: Point[]): Spans {
   const [x, overX] = axis(supports.map((s) => s.x), p.width / 2);
   const [y, overY] = axis(supports.map((s) => s.y), p.depth / 2);
   const hull = convexHull(supports);
-  const corners: Point[] = [-1, 1].flatMap((i) => [-1, 1].map((j) => ({ x: (i * p.width) / 2, y: (j * p.depth) / 2 })));
+  const corners = plateOutline(p).map(([x, y]): Point => ({ x, y }));
   const overhang = Math.max(0, ...corners.map((c) => -insideDistance(c, hull)).filter(Number.isFinite));
   return { x, y, overX, overY, overhang };
 }

@@ -2,6 +2,7 @@ import { add, type Vec3 } from '../core/math';
 import type { Component, ComponentOf } from '../core/types';
 import type { CatalogItem } from '../library/types';
 import { couplingHub } from '../library/couplings';
+import { cornerSigns, onPlate, plateArea } from '../library/plateShape';
 import { fromCatalog } from './factory';
 import { cornerOffsets, highBeamZ, beamBetween, onPlatform, topOf } from './generators';
 import { isPlatform, isPost, levelsOf, plateBelow, withParam, type Generated } from './operations';
@@ -81,30 +82,78 @@ function placePlatform(p: Platform, components: Component[]): Platform {
 }
 
 /**
- * The drip tray belongs on the floor. It takes over from the plate that lies
- * there, with the same size and place, so that posts and joints stay put.
+ * The drip tray belongs on the floor. It takes over from the plates that lie
+ * there, in the same place, so that posts and joints stay put.
  */
 function placeBase(tray: Platform, components: Component[], plates: Platform[]): Generated {
-  const old = plates[0];
-  if (!old) return { components: [...components, tray], added: [tray.id] };
-  if (old.params.lip > 0 && old.params.drainage === 'none') {
-    return { components, added: [], reason: `${old.name} har redan droppkant. Ändra höjden på kanten under Egenskaper.` };
-  }
-  const { width, depth, cornerRadius, load } = old.params;
-  const base: Platform = { ...tray, id: old.id, name: tray.name, position: old.position, rotation: old.rotation, params: { ...tray.params, width, depth, cornerRadius, load } };
-  const drop = base.params.thickness - old.params.thickness;
-  const top = topOf(old);
-  return {
-    components: components.map((c) => (c.id === old.id ? base : c.position[2] >= top - 1 ? ({ ...c, position: add(c.position, [0, 0, drop]) } as Component) : c)),
-    added: [base.id],
+  const first = plates[0];
+  if (!first) return { components: [...components, tray], added: [tray.id] };
+  const floor = plates.filter((p) => Math.abs(p.position[2] - first.position[2]) < 1);
+  const same = floor.find((p) => p.params.lip > 0 && p.params.drainage === 'none' && p.params.shape === tray.params.shape);
+  if (same) return { components, added: [], reason: `${same.name} har redan droppkant. Ändra måtten under Egenskaper.` };
+  const old = tray.params.shape === 'l' ? floor : [first];
+  const { position, params } = tray.params.shape === 'l' ? spanL(floor) : { position: first.position, params: { width: first.params.width, depth: first.params.depth } };
+  const load = old.reduce((s, p) => s + p.params.load, 0);
+  const base: Platform = {
+    ...tray,
+    position,
+    rotation: tray.params.shape === 'l' ? [0, 0, 0] : first.rotation,
+    params: { ...tray.params, ...params, cornerRadius: first.params.cornerRadius, load },
   };
+  const drop = base.params.thickness - first.params.thickness;
+  const gone = new Set(old.map((p) => p.id));
+  const top = topOf(first);
+  const rest = components.filter((c) => !gone.has(c.id)).map((c) => {
+    // Only what stands on the replaced plates follows them down.
+    const on = c.position[2] >= top - 1 && (tray.params.shape === 'l' || floor.length === 1);
+    return on ? ({ ...c, position: add(c.position, [0, 0, drop]) } as Component) : c;
+  });
+  return { components: [base, ...rest], added: [base.id] };
+}
+
+/**
+ * Finds an L that covers the plates on the floor. A single plate becomes the
+ * corner, with one arm to the right and one towards the front.
+ */
+function spanL(floor: Platform[]): { position: Vec3; params: Partial<Platform['params']> } {
+  const z = floor[0].position[2];
+  const boxes = floor.map((p) => {
+    const [x, y] = p.position;
+    const quarter = Math.abs(Math.round(p.rotation[2] / 90)) % 2 === 1;
+    const w = (quarter ? p.params.depth : p.params.width) / 2;
+    const d = (quarter ? p.params.width : p.params.depth) / 2;
+    return { x0: x - w, x1: x + w, y0: y - d, y1: y + d };
+  });
+  const x0 = Math.min(...boxes.map((b) => b.x0));
+  const x1 = Math.max(...boxes.map((b) => b.x1));
+  const y0 = Math.min(...boxes.map((b) => b.y0));
+  const y1 = Math.max(...boxes.map((b) => b.y1));
+  const centre: Vec3 = [(x0 + x1) / 2, (y0 + y1) / 2, z];
+  for (const corner of ['fr', 'fl', 'br', 'bl'] as const) {
+    const [sx, sy] = cornerSigns(corner);
+    // Plates that reach the two outer sides next to this corner limit the opening.
+    const alongX = boxes.filter((b) => (sy > 0 ? b.y1 > y1 - 5 : b.y0 < y0 + 5));
+    const alongY = boxes.filter((b) => (sx > 0 ? b.x1 > x1 - 5 : b.x0 < x0 + 5));
+    const notchWidth = Math.min(...alongX.map((b) => (sx > 0 ? x1 - b.x1 : b.x0 - x0)));
+    const notchDepth = Math.min(...alongY.map((b) => (sy > 0 ? y1 - b.y1 : b.y0 - y0)));
+    if (notchWidth > 30 && notchDepth > 30) {
+      return { position: centre, params: { width: x1 - x0, depth: y1 - y0, notchWidth, notchDepth, notchCorner: corner } };
+    }
+  }
+  if (floor.length > 1) return { position: centre, params: { width: x1 - x0, depth: y1 - y0, notchWidth: (x1 - x0) / 2, notchDepth: (y1 - y0) / 2, notchCorner: 'fr' } };
+  const w = x1 - x0;
+  const d = y1 - y0;
+  return { position: [x0 + w, y1 - d, z], params: { width: 2 * w, depth: 2 * d, notchWidth: w, notchDepth: d, notchCorner: 'fr' } };
 }
 
 /** Corners, then edge middles, then the centre. */
 function postSpots(ref: Platform, post: Post): [number, number][] {
   const c = cornerOffsets(ref.params, post.params);
-  const mids = c.map((p, i): [number, number] => [(p[0] + c[(i + 1) % 4][0]) / 2, (p[1] + c[(i + 1) % 4][1]) / 2]);
-  return [...c, ...mids, [0, 0]].map(([x, y]) => onPlatform(ref, x, y));
+  const mids = c.map((p, i): [number, number] => {
+    const q = c[(i + 1) % c.length];
+    return [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+  });
+  return [...c, ...mids, [0, 0] as [number, number]].filter(([x, y]) => onPlate(ref.params, x, y, 8)).map(([x, y]) => onPlatform(ref, x, y));
 }
 
 function placePost(post: Post, components: Component[], selected: Component | undefined, plates: Platform[]): Post {
@@ -114,7 +163,7 @@ function placePost(post: Post, components: Component[], selected: Component | un
   const bases = [...(start ? [start] : []), ...plates.filter((p) => above(p)), plates[plates.length - 1]];
   for (const base of bases) {
     const top = above(base);
-    const ref = top && top.params.width * top.params.depth < base.params.width * base.params.depth ? top : base;
+    const ref = top && plateArea(top.params) < plateArea(base.params) ? top : base;
     const z = topOf(base);
     for (const [x, y] of postSpots(ref, post)) {
       const busy = components.some((c) => c.type === 'post' && Math.abs(c.position[2] - z) < 5 && Math.hypot(c.position[0] - x, c.position[1] - y) < (c.params.width + post.params.width) / 2);

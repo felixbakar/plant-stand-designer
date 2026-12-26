@@ -4,6 +4,7 @@ import { add, type Vec3 } from '../../core/math';
 import type { Component, MaterialId, ParamValue } from '../../core/types';
 import { definitionOf } from '../../library/definitions';
 import type { Field } from '../../library/types';
+import { plateArea } from '../../library/plateShape';
 import { useDerived } from '../../state/derived';
 import { selectedComponents, useProject } from '../../state/project';
 import { MATERIALS } from '../../structure/materials';
@@ -82,7 +83,7 @@ function LoadSummary({ c }: { c: Component }): JSX.Element | null {
     if (!p) return null;
     const { width, depth, lip, drainage, ribWidth } = c.params;
     const rim = 2 * Math.max(2.4, ribWidth);
-    const capacity = drainage === 'none' ? ((width - rim) * (depth - rim) * Math.max(0, lip - 2)) / 1e6 : 0;
+    const capacity = drainage === 'none' ? ((plateArea(c.params) - rim * (width + depth)) * Math.max(0, lip - 2)) / 1e6 : 0;
     return (
       <Section title="Bär">
         <dl className="facts">

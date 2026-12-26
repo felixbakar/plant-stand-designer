@@ -117,9 +117,10 @@ test('every library part can be added and gets real geometry', async ({ page }) 
   const n = await tiles.count();
   expect(n).toBeGreaterThan(25);
   for (let i = 0; i < n; i++) {
-    const before = (await project(page)).components.length;
+    const before = JSON.stringify((await project(page)).components);
     await tiles.nth(i).click();
-    expect((await project(page)).components.length, await tiles.nth(i).innerText()).toBeGreaterThan(before);
+    // Trays replace the floor plate, everything else is added.
+    expect(JSON.stringify((await project(page)).components), await tiles.nth(i).innerText()).not.toBe(before);
     await ready(page);
     await page.keyboard.press('Control+z');
   }

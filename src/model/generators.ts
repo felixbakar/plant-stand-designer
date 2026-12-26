@@ -2,6 +2,7 @@ import type { Vec3 } from '../core/math';
 import type { BeamParams, Component, ComponentOf, PlatformParams, PostParams } from '../core/types';
 import { DEFINITIONS } from '../library/definitions';
 import { engagement } from '../connections/builder';
+import { plateArea, plateCorners } from '../library/plateShape';
 import { createComponent } from './factory';
 
 type Platform = ComponentOf<'platform'>;
@@ -19,12 +20,10 @@ export function onPlatform(p: Platform, x: number, y: number): [number, number] 
 }
 
 export function cornerOffsets(p: PlatformParams, post: Pick<PostParams, 'width' | 'depth'>): [number, number][] {
-  const x = p.width / 2 - post.width / 2 - EDGE_INSET;
-  const y = p.depth / 2 - post.depth / 2 - EDGE_INSET;
-  return [[-x, -y], [x, -y], [x, y], [-x, y]];
+  return plateCorners(p, post.width / 2 + EDGE_INSET, post.depth / 2 + EDGE_INSET);
 }
 
-const smaller = (a: Platform, b: Platform): Platform => (a.params.width * a.params.depth <= b.params.width * b.params.depth ? a : b);
+const smaller = (a: Platform, b: Platform): Platform => (plateArea(a.params) <= plateArea(b.params) ? a : b);
 
 function postBetween(lower: Platform, upper: Platform, at: [number, number], profile: Partial<PostParams>): Post {
   const z = topOf(lower);

@@ -13,10 +13,16 @@ const uprightEnds = (w: number, d: number, length: number): BarEnd[] => [
 
 const block = (w: number, d: number, h: number): Box3 => ({ min: [-w / 2, -d / 2, 0], max: [w / 2, d / 2, h] });
 
+const isL = (p: Record<string, unknown>): boolean => p.shape === 'l';
+
 const platformDef: ComponentDef<'platform'> = {
   type: 'platform',
   label: 'Plattform',
   defaults: {
+    shape: 'rect',
+    notchWidth: 120,
+    notchDepth: 120,
+    notchCorner: 'fr',
     width: 240,
     depth: 240,
     thickness: 18,
@@ -32,8 +38,12 @@ const platformDef: ComponentDef<'platform'> = {
     load: 5,
   },
   fields: [
+    { key: 'shape', label: 'Form', kind: 'select', group: 'Mått', options: [{ value: 'rect', label: 'Fyrkantig' }, { value: 'l', label: 'L-form' }] },
     { key: 'width', label: 'Bredd', kind: 'number', unit: 'mm', min: 60, max: 1200, step: 1, group: 'Mått' },
     { key: 'depth', label: 'Djup', kind: 'number', unit: 'mm', min: 60, max: 1200, step: 1, group: 'Mått' },
+    { key: 'notchCorner', label: 'Öppet hörn', kind: 'select', group: 'Mått', when: isL, options: [{ value: 'fr', label: 'Fram höger' }, { value: 'fl', label: 'Fram vänster' }, { value: 'br', label: 'Bak höger' }, { value: 'bl', label: 'Bak vänster' }] },
+    { key: 'notchWidth', label: 'Öppning, bredd', kind: 'number', unit: 'mm', min: 20, max: 1100, step: 1, group: 'Mått', when: isL },
+    { key: 'notchDepth', label: 'Öppning, djup', kind: 'number', unit: 'mm', min: 20, max: 1100, step: 1, group: 'Mått', when: isL },
     { key: 'thickness', label: 'Tjocklek', kind: 'number', unit: 'mm', min: 8, max: 60, step: 0.5, group: 'Mått', hint: 'Total höjd med ribbor. Dubbel tjocklek ger ungefär åtta gånger styvare platta.' },
     { key: 'cornerRadius', label: 'Hörnradie', kind: 'number', unit: 'mm', min: 0, max: 60, step: 1, group: 'Mått' },
     { key: 'load', label: 'Växter på plattan', kind: 'number', unit: 'kg', min: 0, max: 60, step: 0.5, group: 'Belastning', hint: 'Kruka, blöt jord och växt tillsammans. En 20 cm-kruka väger ofta 4–6 kg nyvattnad.' },

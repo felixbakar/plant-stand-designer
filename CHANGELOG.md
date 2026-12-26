@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.0
+
+- L-shaped plates with any corner open, and an L-shaped drip tray with one
+  continuous rim. It replaces the plates on the floor and keeps the joints.
+- Template for an L-shaped stand on such a tray.
+- Reminds you to seal the seams of trays that are printed in pieces.
+
 ## 1.2.0
 
 - Bottom plate with a drip rim: watertight, with ridges under the pot and a wall

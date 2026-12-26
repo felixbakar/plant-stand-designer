@@ -1,6 +1,7 @@
 import { definitionOf } from '../library/definitions';
 import { poseMatrix, transformPoint, type Vec3 } from '../core/math';
 import type { Component } from '../core/types';
+import { plateOutline } from '../library/plateShape';
 import { convexHull, type Point } from '../structure/reactions';
 
 export type ViewName = 'front' | 'side' | 'top';
@@ -51,7 +52,15 @@ export function drawView(components: Component[], view: ViewName): Drawing {
         pts.push({ x, y });
         near = Math.max(near, d);
       }
-      return { id: c.id, type: c.type, outline: convexHull(pts), near };
+      // Seen from above an L-shape must show its cut-out.
+      const outline =
+        view === 'top' && c.type === 'platform' && Math.abs(m[10]) > 0.99
+          ? plateOutline(c.params).map(([x, y]): Point => {
+              const [u, w] = project(transformPoint(m, [x, y, 0]));
+              return { x: u, y: w };
+            })
+          : convexHull(pts);
+      return { id: c.id, type: c.type, outline, near };
     })
     .sort((a, b) => a.near - b.near);
 

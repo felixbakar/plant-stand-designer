@@ -3,7 +3,8 @@ import type { PlatformParams, Seat } from '../../core/types';
 import { intersect, subtract, transformSolid, union, type Solid } from '../kernel/csg';
 import { simplify } from '../kernel/mesh';
 import { polygon } from '../kernel/polygon';
-import type { Point2 } from '../kernel/triangulate';
+import { signedArea, type Point2 } from '../kernel/triangulate';
+import { notchRect, onPlate, plateOutline } from '../../library/plateShape';
 import { box, cylinder, prism } from '../primitives';
 import { applyFeatures } from '../shapes';
 import { planSplit, tileSolid, type SplitPlan } from '../split';
@@ -40,13 +41,18 @@ function buildBody(p: PlatformParams, seats: Seat[]): Solid {
   const clip = (s: Seat): Seat => [Math.max(-hw, s[0]), Math.min(hw, s[1]), Math.max(-hd, s[2]), Math.min(hd, s[3])];
   const blocks = p.ribbed ? seats.map(clip).filter((s) => s[1] - s[0] > 0.1 && s[3] - s[2] > 0.1) : [];
   const lip = p.lip > 0 ? [lipW] : [];
+  // Lines along the cut-out of an L-shape, and along the rim and lip inside it.
+  const n = notchRect(p);
+  const around = [0, ...(p.ribbed ? [fw] : []), ...lip];
+  const nxs = n ? around.flatMap((o) => [n[0] - o, n[1] + o]).filter((v) => Math.abs(v) < hw) : [];
+  const nys = n ? around.flatMap((o) => [n[2] - o, n[3] + o]).filter((v) => Math.abs(v) < hd) : [];
   const xs = uniqueSorted([
     -hw, hw, ...(p.ribbed ? [-hw + fw, hw - fw] : []),
-    ...rx.flatMap((x) => [x - h, x + h]), ...blocks.flatMap((s) => [s[0], s[1]]), ...lip.flatMap((l) => [-hw + l, hw - l]),
+    ...rx.flatMap((x) => [x - h, x + h]), ...blocks.flatMap((s) => [s[0], s[1]]), ...lip.flatMap((l) => [-hw + l, hw - l]), ...nxs,
   ]);
   const ys = uniqueSorted([
     -hd, hd, ...(p.ribbed ? [-hd + fw, hd - fw] : []),
-    ...ry.flatMap((y) => [y - h, y + h]), ...blocks.flatMap((s) => [s[2], s[3]]), ...lip.flatMap((l) => [-hd + l, hd - l]),
+    ...ry.flatMap((y) => [y - h, y + h]), ...blocks.flatMap((s) => [s[2], s[3]]), ...lip.flatMap((l) => [-hd + l, hd - l]), ...nys,
   ]);
   const under = p.ribbed ? p.thickness - p.deck : 0;
   const zs = [...(under > 0.2 ? [0, under] : [0]), p.thickness, ...(p.lip > 0 ? [p.thickness + p.lip] : [])];
@@ -57,12 +63,13 @@ function buildBody(p: PlatformParams, seats: Seat[]): Solid {
 
   const filled = (i: number, j: number, k: number): boolean => {
     if (i < 0 || j < 0 || k < 0 || i >= nx || j >= ny || k >= nz) return false;
-    if (k === deckLayer) return true;
     const x = (xs[i] + xs[i + 1]) / 2;
     const y = (ys[j] + ys[j + 1]) / 2;
-    if (k > deckLayer) return Math.abs(x) > hw - lipW || Math.abs(y) > hd - lipW;
+    if (!onPlate(p, x, y)) return false;
+    if (k === deckLayer) return true;
+    if (k > deckLayer) return !onPlate(p, x, y, lipW);
     return (
-      Math.abs(x) > hw - fw || Math.abs(y) > hd - fw ||
+      !onPlate(p, x, y, fw) ||
       rx.some((r) => Math.abs(x - r) < h) || ry.some((r) => Math.abs(y - r) < h) ||
       blocks.some((s) => x > s[0] && x < s[1] && y > s[2] && y < s[3])
     );
@@ -87,23 +94,30 @@ function buildBody(p: PlatformParams, seats: Seat[]): Solid {
   return simplify(out);
 }
 
-/** Rectangle with rounded corners, counter-clockwise. */
-export function roundedRect(w: number, d: number, r: number): Point2[] {
-  const n = Math.max(3, Math.min(10, Math.ceil(r / 1.5)));
-  const pts: Point2[] = [];
-  const corners: [number, number, number][] = [
-    [w / 2 - r, d / 2 - r, 0],
-    [-w / 2 + r, d / 2 - r, 90],
-    [-w / 2 + r, -d / 2 + r, 180],
-    [w / 2 - r, -d / 2 + r, 270],
-  ];
-  for (const [cx, cy, a0] of corners) {
-    for (let i = 0; i <= n; i++) {
-      const a = ((a0 + (90 * i) / n) * Math.PI) / 180;
-      pts.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]);
+/** The plate's outline with rounded outer corners, counter-clockwise. */
+export function roundedOutline(p: PlatformParams, radius: number): Point2[] {
+  const pts = plateOutline(p);
+  const n = Math.max(3, Math.min(10, Math.ceil(radius / 1.5)));
+  const out: Point2[] = [];
+  pts.forEach((c, i) => {
+    const a = pts[(i + pts.length - 1) % pts.length];
+    const b = pts[(i + 1) % pts.length];
+    const la = Math.hypot(a[0] - c[0], a[1] - c[1]);
+    const lb = Math.hypot(b[0] - c[0], b[1] - c[1]);
+    const u: Point2 = [(a[0] - c[0]) / la, (a[1] - c[1]) / la];
+    const v: Point2 = [(b[0] - c[0]) / lb, (b[1] - c[1]) / lb];
+    // The inner corner of an L-shape stays sharp.
+    if (signedArea([0, 1, 2], [a, c, b]) <= 0) {
+      out.push([c[0], c[1]]);
+      return;
     }
-  }
-  return pts;
+    const m: Point2 = [c[0] + (u[0] + v[0]) * radius, c[1] + (u[1] + v[1]) * radius];
+    for (let k = 0; k <= n; k++) {
+      const t = (Math.PI / 2) * (k / n);
+      out.push([m[0] - v[0] * radius * Math.cos(t) - u[0] * radius * Math.sin(t), m[1] - v[1] * radius * Math.cos(t) - u[1] * radius * Math.sin(t)]);
+    }
+  });
+  return out;
 }
 
 /** Drain openings in the middle of the rib bays, clear of every seat. */
@@ -124,7 +138,7 @@ function drainCutters(p: PlatformParams, seats: Seat[]): Solid[] {
   for (const x of lines(p.width)) {
     for (const y of lines(p.depth)) {
       const hit = seats.some((s) => x + slot > s[0] - 2 && x - slot < s[1] + 2 && y + r > s[2] - 2 && y - r < s[3] + 2);
-      if (hit) continue;
+      if (hit || !onPlate(p, x - slot, y, fw + r) || !onPlate(p, x + slot, y, fw + r)) continue;
       out.push(
         p.drainage === 'slots'
           ? box(x - slot, x + slot, y - r, y + r, z0, z1)
@@ -143,9 +157,15 @@ function railSolids(p: PlatformParams): Solid[] {
   const reach = p.depth / 2 - edge;
   if (half < 10 || reach < 10) return [];
   const n = Math.max(1, Math.round((2 * half) / 26));
-  return Array.from({ length: n + 1 }, (_, i) => {
-    const x = -half + (2 * half * i) / n;
-    return box(x - 1.6, x + 1.6, -reach, reach, p.thickness - 0.5, p.thickness + p.rails);
+  const cut = notchRect(p);
+  return Array.from({ length: n + 1 }, (_, i) => -half + (2 * half * i) / n).flatMap((x) => {
+    let from = -reach;
+    let to = reach;
+    if (cut && x > cut[0] - edge && x < cut[1] + edge) {
+      if (cut[3] >= p.depth / 2 - 1e-6) to = cut[2] - edge;
+      else from = cut[3] + edge;
+    }
+    return to - from < 10 ? [] : [box(x - 1.6, x + 1.6, from, to, p.thickness - 0.5, p.thickness + p.rails)];
   });
 }
 
@@ -160,8 +180,8 @@ export function buildPlatform(req: Request): PartBody[] {
   s = applyFeatures(s, req.features);
   // Rounding comes last so that walls around posts follow the corners too.
   if (p.cornerRadius > 0.2) {
-    const r = Math.min(p.cornerRadius, p.width / 2 - 1, p.depth / 2 - 1);
-    s = intersect(s, prism(roundedRect(p.width, p.depth, r), -1, p.thickness + p.lip + p.rails + 1));
+    const r = Math.min(p.cornerRadius, p.width / 2 - 1, p.depth / 2 - 1, p.shape === 'l' ? 19 : Infinity);
+    s = intersect(s, prism(roundedOutline(p, r), -1, p.thickness + p.lip + p.rails + 1));
   }
   // A flat plate prints deck down. A raised lip has to point up, so the deck
   // underside then rests on the ribs and needs support.

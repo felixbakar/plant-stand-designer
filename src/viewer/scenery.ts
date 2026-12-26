@@ -2,7 +2,9 @@ import {
   BufferAttribute, BufferGeometry, Color, CylinderGeometry, DirectionalLight, Group, HemisphereLight, InstancedMesh, LineBasicMaterial, LineSegments,
   Mesh, MeshStandardMaterial, Object3D, PlaneGeometry, ShadowMaterial, Shape, ShapeGeometry, type Scene,
 } from 'three';
+import { poseMatrix, transformPoint } from '../core/math';
 import type { Component } from '../core/types';
+import { plateRects } from '../library/plateShape';
 
 /** Floor grid with a fine and a coarse line spacing. */
 export class Floor {
@@ -92,14 +94,27 @@ export class Plants {
       if (c.type !== 'platform' || c.params.load <= 0) continue;
       const above = plates.filter((p) => p.position[2] > c.position[2] + 20 && Math.abs(p.position[0] - c.position[0]) < 80 && Math.abs(p.position[1] - c.position[1]) < 80);
       const clear = Math.min(320, ...above.map((p) => p.position[2] - c.position[2] - c.params.thickness - 12));
-      const size = Math.min(c.params.width, c.params.depth);
-      const r = Math.min(size * 0.27, clear * 0.3, 80);
-      if (r < 15) continue;
-      this.group.add(this.plant(r, clear, c));
+      const m = poseMatrix(c.position, c.rotation);
+      for (const [x0, x1, y0, y1] of plateRects(c.params)) {
+        const size = Math.min(x1 - x0, y1 - y0);
+        const r = Math.min(size * 0.27, clear * 0.3, 80);
+        if (r < 15) continue;
+        // Long stretches get more than one pot.
+        const alongX = x1 - x0 > y1 - y0;
+        const count = Math.max(1, Math.floor(Math.max(x1 - x0, y1 - y0) / (size * 0.95)));
+        for (let i = 0; i < count; i++) {
+          const t = (i + 0.5) / count;
+          const x = alongX ? x0 + (x1 - x0) * t : (x0 + x1) / 2;
+          const y = alongX ? (y0 + y1) / 2 : y0 + (y1 - y0) * t;
+          const g = this.plant(r, clear);
+          g.position.set(...transformPoint(m, [x, y, c.params.thickness + c.params.rails]));
+          this.group.add(g);
+        }
+      }
     }
   }
 
-  private plant(r: number, clear: number, c: Component): Group {
+  private plant(r: number, clear: number): Group {
     const g = new Group();
     const h = Math.min(r * 1.5, clear * 0.45);
     const pot = new Mesh(new CylinderGeometry(r, r * 0.74, h, 32), this.pot);
@@ -129,8 +144,6 @@ export class Plants {
       x.castShadow = true;
       x.receiveShadow = true;
     });
-    const thick = c.type === 'platform' ? c.params.thickness : 0;
-    g.position.set(c.position[0], c.position[1], c.position[2] + thick);
     return g;
   }
 }

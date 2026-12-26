@@ -45,8 +45,8 @@ export function addFromLibrary(item: CatalogItem): void {
   runGenerator((list) => placeNew(item, list, doc().selection));
   const after = doc().project.components;
   // The drip tray takes the place of the plate on the floor.
-  if (after !== before && after.length === before.length) {
-    ui().toast('Bottenplattan är utbytt, stolparna sitter kvar', 'ok', { label: 'Ångra', run: () => doc().undo() });
+  if (after !== before && after.length <= before.length) {
+    ui().toast(before.length - after.length > 0 ? 'Bottenplattorna är utbytta mot en, stolparna sitter kvar' : 'Bottenplattan är utbytt, stolparna sitter kvar', 'ok', { label: 'Ångra', run: () => doc().undo() });
   }
 }
 
