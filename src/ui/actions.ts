@@ -41,7 +41,13 @@ export function runGenerator(f: (components: Component[]) => Generated, done?: s
 }
 
 export function addFromLibrary(item: CatalogItem): void {
+  const before = doc().project.components;
   runGenerator((list) => placeNew(item, list, doc().selection));
+  const after = doc().project.components;
+  // The drip tray takes the place of the plate on the floor.
+  if (after !== before && after.length === before.length) {
+    ui().toast('Bottenplattan är utbytt, stolparna sitter kvar', 'ok', { label: 'Ångra', run: () => doc().undo() });
+  }
 }
 
 export function duplicateSelection(): void {
@@ -129,6 +135,13 @@ export function startAutosave(): () => void {
     document.removeEventListener('visibilitychange', hide);
     window.removeEventListener('pagehide', hide);
   };
+}
+
+/** Stores the work and loads the newest version of the app. */
+export async function updateNow(): Promise<void> {
+  if (doc().live) doc().commit();
+  await flush();
+  window.location.reload();
 }
 
 /** Explicit save: stores a version together with a fresh specification. */

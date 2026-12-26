@@ -29,7 +29,7 @@ export function placeNew(item: CatalogItem, components: Component[], selection: 
   const one = (c: Component): Generated => ({ components: [...components, c], added: [c.id] });
   switch (fresh.type) {
     case 'platform':
-      return one(placePlatform(fresh, components));
+      return fresh.params.lip > 0 && fresh.params.drainage === 'none' ? placeBase(fresh, components, plates) : one(placePlatform(fresh, components));
     case 'post':
       return one(placePost(fresh, components, selected, plates));
     case 'beam':
@@ -78,6 +78,26 @@ function placePlatform(p: Platform, components: Component[]): Platform {
   const base = top.plates[0];
   const last = levels.length > 1 ? levels[levels.length - 2].gap : null;
   return at(p, [base.position[0], base.position[1], topOf(base) + (last ?? 200)], base.rotation);
+}
+
+/**
+ * The drip tray belongs on the floor. It takes over from the plate that lies
+ * there, with the same size and place, so that posts and joints stay put.
+ */
+function placeBase(tray: Platform, components: Component[], plates: Platform[]): Generated {
+  const old = plates[0];
+  if (!old) return { components: [...components, tray], added: [tray.id] };
+  if (old.params.lip > 0 && old.params.drainage === 'none') {
+    return { components, added: [], reason: `${old.name} har redan droppkant. Ändra höjden på kanten under Egenskaper.` };
+  }
+  const { width, depth, cornerRadius, load } = old.params;
+  const base: Platform = { ...tray, id: old.id, name: tray.name, position: old.position, rotation: old.rotation, params: { ...tray.params, width, depth, cornerRadius, load } };
+  const drop = base.params.thickness - old.params.thickness;
+  const top = topOf(old);
+  return {
+    components: components.map((c) => (c.id === old.id ? base : c.position[2] >= top - 1 ? ({ ...c, position: add(c.position, [0, 0, drop]) } as Component) : c)),
+    added: [base.id],
+  };
 }
 
 /** Corners, then edge middles, then the centre. */

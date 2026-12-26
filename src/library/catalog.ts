@@ -15,7 +15,7 @@ export const CATALOG: CatalogItem[] = [
   { id: 'platform', type: 'platform', category: 'platforms', label: 'Plattform', description: '240 × 240 mm, ribbad' },
   { id: 'platform-small', type: 'platform', category: 'platforms', label: 'Liten plattform', description: '160 × 160 mm', params: { width: 160, depth: 160, ribSpacing: 40, load: 2 } },
   { id: 'platform-wide', type: 'platform', category: 'platforms', label: 'Avlång plattform', description: '360 × 200 mm, delas för utskrift', params: { width: 360, depth: 200, load: 7 } },
-  { id: 'platform-tray', type: 'platform', category: 'platforms', label: 'Brätte med kant', description: 'Tät botten, 8 mm kantlist', params: { drainage: 'none', lip: 8 } },
+  { id: 'platform-base', type: 'platform', category: 'platforms', label: 'Bottenplatta med droppkant', description: 'Samlar upp vatten, plats för stolpar', params: { drainage: 'none', ribbed: false, thickness: 12, lip: 16, rails: 4 } },
 
   { id: 'post', type: 'post', category: 'posts', label: 'Stolpe', description: '30 × 30 mm' },
   { id: 'post-slim', type: 'post', category: 'posts', label: 'Smal stolpe', description: '22 × 22 mm, lätta växter', params: { width: 22, depth: 22 } },

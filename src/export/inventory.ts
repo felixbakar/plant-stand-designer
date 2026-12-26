@@ -39,6 +39,7 @@ export interface PrintGroup {
 export const PRINT_NOTES: Record<PrintNote, string> = {
   'deck-down': 'Skivan mot bädden, ribborna uppåt. Inget stöd behövs.',
   'deck-down-lip': 'Kanten uppåt. Undersidan behöver stödmaterial mellan ribborna.',
+  tray: 'Som den ligger, inget stöd. Minst fem bottenlager och fyra väggar för att hålla tätt. Provfyll med vatten.',
   lying: 'Liggande. Lagren följer längden, vilket ger mest styrka.',
   side: 'På sidan. Lagren följer vinkeln, så att den inte spricker isär.',
   upright: 'Stående, med minst fem väggar.',
@@ -50,6 +51,7 @@ export const PRINT_NOTES: Record<PrintNote, string> = {
 export const PRINT_NOTES_SHORT: Record<PrintNote, string> = {
   'deck-down': 'Upp och ner',
   'deck-down-lip': 'Med stöd',
+  tray: 'Som den är',
   lying: 'Liggande',
   side: 'På sidan',
   upright: 'Stående',

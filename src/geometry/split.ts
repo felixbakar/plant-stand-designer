@@ -112,7 +112,7 @@ export interface Tile {
 /** Cuts a finished plate into tiles that interlock with dovetail tabs. */
 export function tileSolid(solid: Solid, plan: SplitPlan, p: PlatformParams, clearance: number): Tile[] {
   const z0 = -5;
-  const z1 = p.thickness + p.lip + 5;
+  const z1 = p.thickness + p.lip + p.rails + 5;
   const big = Math.max(p.width, p.depth) + 50;
 
   const cut = (tiles: { s: Solid; label: string }[], axis: 0 | 1, cuts: number[], names: string): { s: Solid; label: string }[] =>

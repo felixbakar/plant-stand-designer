@@ -19,6 +19,7 @@ import { onKeyDown } from './shortcuts';
 import { StatusBar } from './StatusBar';
 import { Toasts } from './Toasts';
 import { Toolbar } from './Toolbar';
+import { UpdateBanner } from './UpdateBanner';
 import { ViewportHost } from './ViewportHost';
 
 const TABS: { id: RightTab; label: string; icon: IconName }[] = [
@@ -143,6 +144,7 @@ export function App(): JSX.Element {
   }, []);
   return (
     <div className="app">
+      <UpdateBanner />
       <Toolbar />
       {small ? <Mobile /> : <Desktop />}
       <Dialogs />

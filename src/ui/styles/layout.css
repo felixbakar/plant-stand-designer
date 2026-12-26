@@ -297,3 +297,42 @@
     flex-direction: row;
   }
 }
+
+/* New version available */
+.update {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: calc(6px + var(--safe-t)) calc(6px + var(--safe-r)) 6px calc(16px + var(--safe-l));
+  background: var(--blue);
+  color: var(--blue-ink);
+}
+
+.update span {
+  flex: 1;
+}
+
+.update-now {
+  min-height: 34px;
+  padding: 0 14px;
+  border-radius: 5px;
+  background: var(--blue-ink);
+  color: var(--blue);
+  font-weight: 700;
+}
+
+.update .tool {
+  color: inherit;
+}
+
+.update + .toolbar {
+  height: 50px;
+  padding-top: 0;
+}
+
+@media (hover: hover) {
+  .update .tool:hover {
+    background: none;
+  }
+}

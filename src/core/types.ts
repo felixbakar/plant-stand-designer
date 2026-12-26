@@ -17,6 +17,8 @@ export interface PlatformParams {
   cornerRadius: number;
   /** Raised edge above the deck, 0 = none. */
   lip: number;
+  /** Low ridges on the deck that lift pots out of collected water, 0 = none. */
+  rails: number;
   drainage: 'none' | 'holes' | 'slots';
   drainSize: number;
   /** Expected plant load in kilograms (pot + wet soil + plant). */

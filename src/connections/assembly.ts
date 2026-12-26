@@ -62,11 +62,11 @@ export function buildAssembly(project: Pick<Project, 'components' | 'joints' | '
 function build(b: JointBuilder, c: Connection, env: JointEnv): void {
   switch (c.kind) {
     case 'stack':
-      return buildStack(b, c);
+      return buildStack(b, c, env.components.get(c.platform)!);
     case 'post-platform':
       return buildPostPlatform(b, c, env.components.get(c.platform)!);
     case 'through':
-      return buildThrough(b, c);
+      return buildThrough(b, c, env.components.get(c.platform)!);
     case 'splice':
       return buildSplice(b, c);
     case 'tee':

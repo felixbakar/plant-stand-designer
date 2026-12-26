@@ -26,6 +26,8 @@ export interface UiState extends Preferences {
   guide: number | null;
   /** Show inner tenons and pins through the parts. */
   xray: boolean;
+  /** A newer version is published. */
+  updateReady: boolean;
   dialog: Dialog;
   sheet: Sheet;
   tab: RightTab;
@@ -50,6 +52,7 @@ export const useUi = create<UiState>()((set, get) => ({
   explode: 0,
   guide: null,
   xray: false,
+  updateReady: false,
   dialog: null,
   sheet: null,
   tab: 'inspector',

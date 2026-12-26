@@ -5,10 +5,28 @@ import type { EndRef, PostPlatformConnection, SpliceConnection, StackConnection,
 import { looseTenon, lockingPin, socketInBar } from './barEnd';
 
 const FLIP: Mat4 = rotationX(180);
+/**
+ * Wall around a post that stands on a rimmed plate. It keeps collected water
+ * away from the socket and the screw hole, and braces the post.
+ */
+function collar(b: JointBuilder, plate: Component, onDeck: Mat4, w: number, d: number): void {
+  if (plate.type !== 'platform' || plate.params.lip <= 0) return;
+  const { lip } = plate.params;
+  const gap = Math.max(b.c, 0.2) + 0.1;
+  const wall = 3.2;
+  const x = w / 2 + gap;
+  const y = d / 2 + gap;
+  const sink = b.on(plate.id);
+  sink.add({ k: 'box', b: [-x - wall, x + wall, -y - wall, y + wall, -1, lip] }, onDeck);
+  sink.cut({ k: 'box', b: [-x, x, -y, y, 0, lip + 1] }, onDeck);
+  b.dim('Vägg runt stolpen', `${mm(wall)} tjock, ${mm(lip)} hög`);
+}
+
 const section = (e: EndRef): number => Math.min(e.end.w, e.end.d);
 
 /** Post – platform – post. The posts meet shoulder to shoulder through the plate. */
-export function buildStack(b: JointBuilder, c: StackConnection): void {
+export function buildStack(b: JointBuilder, c: StackConnection, plate: Component): void {
+  collar(b, plate, multiply(c.frame, translation(0, 0, c.thickness)), c.upper.end.w, c.upper.end.d);
   const lo = section(c.lower);
   const hi = section(c.upper);
   const ts = tenonSize(Math.min(lo, hi));
@@ -56,6 +74,7 @@ function integralTenon(bar: Sink, m: Mat4, ts: number, length: number, root: num
 /** Post that ends against a plate with nothing on the other side. */
 export function buildPostPlatform(b: JointBuilder, c: PostPlatformConnection, plate: Component): void {
   const s = section(c.bar);
+  if (c.side === 'top') collar(b, plate, multiply(c.frame, FLIP), c.bar.end.w, c.bar.end.d);
   const ts = tenonSize(s);
   const eng = engagement(s, c.bar.end.solid);
   const screwed = b.joint.style === 'screw' || b.joint.style === 'insert';
@@ -95,7 +114,8 @@ export function buildPostPlatform(b: JointBuilder, c: PostPlatformConnection, pl
 }
 
 /** Post that passes through a plate; the plate rests on a cross pin or bolt. */
-export function buildThrough(b: JointBuilder, c: ThroughConnection): void {
+export function buildThrough(b: JointBuilder, c: ThroughConnection, plate: Component): void {
+  collar(b, plate, multiply(c.frame, translation(0, 0, c.thickness)), c.w, c.d);
   const hx = c.w / 2 + b.c;
   const hy = c.d / 2 + b.c;
   b.seat(c.platform, c.frame, hx + 6, hy + 6);

@@ -10,7 +10,7 @@ import { MATERIALS } from '../../structure/materials';
 import { duplicateSelection, fitSelection, removeSelection, toggleHidden } from '../actions';
 import { ColorField, NumberField, Section, SelectField, TextField, ToggleField } from '../controls/fields';
 import { Icon } from '../controls/Icon';
-import { mm, kilos } from '../../export/format';
+import { mm, kilos, num } from '../../export/format';
 import { Joints } from './Joints';
 import { ProjectDefaults } from './ProjectDefaults';
 
@@ -80,9 +80,13 @@ function LoadSummary({ c }: { c: Component }): JSX.Element | null {
   if (c.type === 'platform') {
     const p = analysis.platforms.find((x) => x.id === c.id);
     if (!p) return null;
+    const { width, depth, lip, drainage, ribWidth } = c.params;
+    const rim = 2 * Math.max(2.4, ribWidth);
+    const capacity = drainage === 'none' ? ((width - rim) * (depth - rim) * Math.max(0, lip - 2)) / 1e6 : 0;
     return (
       <Section title="Bär">
         <dl className="facts">
+          {capacity > 0.05 && <div><dt>Rymmer</dt><dd>{num(capacity)} liter</dd></div>}
           <div><dt>Stöd</dt><dd>{p.onGround ? 'står på golvet' : `${p.supports.length} st`}</dd></div>
           {!p.onGround && p.supports.length > 0 && (
             <>

@@ -53,6 +53,7 @@ export function SettingsDialog(): JSX.Element {
       <Section title="Appen">
         <SelectField label="Utseende" value={theme} options={[{ value: 'auto', label: 'Som enheten' }, { value: 'light', label: 'Ljust' }, { value: 'dark', label: 'Mörkt' }]} onChange={(v) => set({ theme: v as 'auto' })} />
         <SelectField label="Rutnätets steg" value={String(grid)} options={[1, 2, 5, 10, 20].map((g) => ({ value: String(g), label: `${g} mm` }))} onChange={(v) => set({ grid: Number(v) })} />
+        <p className="hint">Version {document.querySelector<HTMLMetaElement>('meta[name="build"]')?.content ?? 'under utveckling'}</p>
       </Section>
     </Dialog>
   );

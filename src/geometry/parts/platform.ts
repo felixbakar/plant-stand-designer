@@ -1,6 +1,6 @@
 import { IDENTITY, rotationX, translation, type Vec3 } from '../../core/math';
 import type { PlatformParams, Seat } from '../../core/types';
-import { intersect, subtract, transformSolid, type Solid } from '../kernel/csg';
+import { intersect, subtract, transformSolid, union, type Solid } from '../kernel/csg';
 import { simplify } from '../kernel/mesh';
 import { polygon } from '../kernel/polygon';
 import type { Point2 } from '../kernel/triangulate';
@@ -135,22 +135,39 @@ function drainCutters(p: PlatformParams, seats: Seat[]): Solid[] {
   return out;
 }
 
+/** Low ridges with gaps at both ends, so that water spreads over the whole tray. */
+function railSolids(p: PlatformParams): Solid[] {
+  if (p.rails <= 0) return [];
+  const edge = (p.lip > 0 ? Math.max(2.4, p.ribWidth) : 0) + 12;
+  const half = p.width / 2 - edge;
+  const reach = p.depth / 2 - edge;
+  if (half < 10 || reach < 10) return [];
+  const n = Math.max(1, Math.round((2 * half) / 26));
+  return Array.from({ length: n + 1 }, (_, i) => {
+    const x = -half + (2 * half * i) / n;
+    return box(x - 1.6, x + 1.6, -reach, reach, p.thickness - 0.5, p.thickness + p.rails);
+  });
+}
+
 export function buildPlatform(req: Request): PartBody[] {
   const p = req.params;
   const plan: SplitPlan | null = req.bed ? planSplit(p, req.seats, req.bed) : null;
   const seats = plan ? [...req.seats, ...plan.seats] : req.seats;
   let s = buildBody(p, seats);
+  for (const c of drainCutters(p, seats)) s = subtract(s, c);
+  s = simplify(s);
+  for (const r of railSolids(p)) s = union(s, r);
+  s = applyFeatures(s, req.features);
+  // Rounding comes last so that walls around posts follow the corners too.
   if (p.cornerRadius > 0.2) {
     const r = Math.min(p.cornerRadius, p.width / 2 - 1, p.depth / 2 - 1);
-    s = intersect(s, prism(roundedRect(p.width, p.depth, r), -1, p.thickness + p.lip + 1));
+    s = intersect(s, prism(roundedRect(p.width, p.depth, r), -1, p.thickness + p.lip + p.rails + 1));
   }
-  for (const c of drainCutters(p, seats)) s = subtract(s, c);
-  s = applyFeatures(simplify(s), req.features);
   // A flat plate prints deck down. A raised lip has to point up, so the deck
   // underside then rests on the ribs and needs support.
-  const lipped = p.lip > 0;
+  const lipped = p.lip > 0 || p.rails > 0;
   const print = lipped ? IDENTITY : rotationX(180);
-  const note = lipped && p.ribbed ? 'deck-down-lip' : lipped ? 'as-is' : 'deck-down';
+  const note = lipped && p.ribbed ? 'deck-down-lip' : lipped ? (p.drainage === 'none' ? 'tray' : 'as-is') : 'deck-down';
   if (!plan) return [{ label: '', solid: s, print, note }];
   return tileSolid(s, plan, p, req.clearance).map((t) => ({ label: t.label, solid: t.solid, print, note }));
 }

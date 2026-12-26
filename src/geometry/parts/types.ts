@@ -40,6 +40,7 @@ export interface PartBody {
 export type PrintNote =
   | 'deck-down'
   | 'deck-down-lip'
+  | 'tray'
   | 'lying'
   | 'side'
   | 'upright'

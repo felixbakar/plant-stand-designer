@@ -1,5 +1,6 @@
 import { createRoot } from 'react-dom/client';
 import { startDerived } from './state/derived';
+import { checkForUpdate, watchForUpdates } from './state/update';
 import { useProject } from './state/project';
 import { lastProject } from './storage/projects';
 import { App } from './ui/App';
@@ -9,7 +10,7 @@ import './ui/styles/index.css';
 /** Read by the end-to-end tests only. */
 declare global {
   interface Window {
-    __stand?: { project: typeof useProject; viewport: typeof getViewport };
+    __stand?: { project: typeof useProject; viewport: typeof getViewport; checkForUpdate: typeof checkForUpdate };
   }
 }
 
@@ -37,8 +38,9 @@ async function start(): Promise<void> {
   }
   startDerived();
   startAutosave();
-  window.__stand = { project: useProject, viewport: getViewport };
+  window.__stand = { project: useProject, viewport: getViewport, checkForUpdate };
   createRoot(document.getElementById('root')!).render(<App />);
+  watchForUpdates();
   if (import.meta.env.PROD && 'serviceWorker' in navigator) void enableOffline();
 }
 

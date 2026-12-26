@@ -26,6 +26,7 @@ const platformDef: ComponentDef<'platform'> = {
     ribSpacing: 48,
     cornerRadius: 6,
     lip: 0,
+    rails: 0,
     drainage: 'holes',
     drainSize: 8,
     load: 5,
@@ -40,11 +41,12 @@ const platformDef: ComponentDef<'platform'> = {
     { key: 'deck', label: 'Skiva', kind: 'number', unit: 'mm', min: 1.6, max: 20, step: 0.2, group: 'Uppbyggnad', when: (p) => p.ribbed === true },
     { key: 'ribWidth', label: 'Ribbredd', kind: 'number', unit: 'mm', min: 1.6, max: 12, step: 0.4, group: 'Uppbyggnad', when: (p) => p.ribbed === true },
     { key: 'ribSpacing', label: 'Ribbavstånd', kind: 'number', unit: 'mm', min: 20, max: 120, step: 1, group: 'Uppbyggnad', when: (p) => p.ribbed === true },
-    { key: 'lip', label: 'Kantlist', kind: 'number', unit: 'mm', min: 0, max: 40, step: 1, group: 'Uppbyggnad', hint: 'Upphöjd kant som hindrar krukor från att glida av.' },
+    { key: 'lip', label: 'Kantlist', kind: 'number', unit: 'mm', min: 0, max: 40, step: 1, group: 'Uppbyggnad', hint: 'Upphöjd kant runt plattan. Med tät botten samlar den upp vatten.' },
+    { key: 'rails', label: 'Räfflor', kind: 'number', unit: 'mm', min: 0, max: 15, step: 0.5, group: 'Uppbyggnad', hint: 'Lyfter krukan så att den inte står i vattnet.' },
     { key: 'drainage', label: 'Dränering', kind: 'select', group: 'Uppbyggnad', options: [{ value: 'none', label: 'Tät' }, { value: 'holes', label: 'Hål' }, { value: 'slots', label: 'Spår' }] },
     { key: 'drainSize', label: 'Hålstorlek', kind: 'number', unit: 'mm', min: 3, max: 20, step: 0.5, group: 'Uppbyggnad', when: (p) => p.drainage !== 'none' },
   ],
-  bounds: (p) => ({ min: [-p.width / 2, -p.depth / 2, 0], max: [p.width / 2, p.depth / 2, p.thickness + p.lip] }),
+  bounds: (p) => ({ min: [-p.width / 2, -p.depth / 2, 0], max: [p.width / 2, p.depth / 2, p.thickness + Math.max(p.lip, p.rails)] }),
   receiver: (p) => block(p.width, p.depth, p.thickness),
   handles: (p) => {
     const b = block(p.width, p.depth, p.thickness);

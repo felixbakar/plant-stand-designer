@@ -25,7 +25,8 @@ self.addEventListener('activate', (event) => {
 async function page(request) {
   const cache = await caches.open(CACHE);
   try {
-    const fresh = await fetch(request);
+    // Ask the server even if the browser thinks its copy is still fresh.
+    const fresh = await fetch(request.url, { cache: 'no-cache' });
     if (fresh.ok) {
       const old = await cache.match(PAGE, ANY);
       const before = old ? await old.clone().text() : '';
@@ -81,6 +82,6 @@ self.addEventListener('fetch', (event) => {
   const { request } = event;
   const url = new URL(request.url);
   if (request.method !== 'GET' || url.origin !== self.location.origin) return;
-  if (request.mode === 'navigate') event.respondWith(page(request));
+  if (request.mode === 'navigate' || request.url === self.registration.scope) event.respondWith(page(request));
   else event.respondWith(asset(request));
 });

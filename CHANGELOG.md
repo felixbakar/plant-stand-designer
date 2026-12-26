@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.0
+
+- Bottom plate with a drip rim: watertight, with ridges under the pot and a wall
+  around every post that keeps water away from the screws. Replaces the plate on
+  the floor and keeps the joints.
+- A banner offers the new version when one has been published.
+
 ## 1.1.0
 
 - Building guide: every step in 3D with part numbers, fasteners and instructions,
