@@ -111,7 +111,7 @@ export function buildThrough(b: JointBuilder, c: ThroughConnection): void {
     b.addPlain('nut', 1);
     b.dim('Bärande skruv', `${b.screw.size}, tvärs genom stolpen under plattan`);
   } else {
-    lockingPin(b, m, half, d, '', false);
+    lockingPin(b, m, -half, half, d, '', false);
     b.dim('Bärande sprint', `Ø ${mm(d)} × ${mm(2 * half)}`);
   }
   b.dim('Hål i platta', `${mm(2 * hx)} × ${mm(2 * hy)}`);

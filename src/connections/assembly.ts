@@ -33,7 +33,7 @@ export function buildAssembly(project: Pick<Project, 'components' | 'joints' | '
     components,
     inverses,
     features,
-    entryDir: makeEntryDir(connections, matrices, centre),
+    ...makeFaceRules(connections, matrices, centre),
   };
 
   const resolved: ResolvedConnection[] = [];
@@ -83,10 +83,11 @@ function build(b: JointBuilder, c: Connection, env: JointEnv): void {
 }
 
 /**
- * Chooses the face that cross screws and pins enter from: pointing away from
- * the middle of the stand, and not covered by a beam or bracket.
+ * Decides which faces fasteners may use. Cross screws and pins enter from the
+ * face that points away from the middle of the stand, unless a beam or bracket
+ * covers it.
  */
-function makeEntryDir(connections: Connection[], matrices: Map<string, Mat4>, centre: Vec3): JointEnv['entryDir'] {
+function makeFaceRules(connections: Connection[], matrices: Map<string, Mat4>, centre: Vec3): Pick<JointEnv, 'entryDir' | 'isFree'> {
   const occupied = new Map<string, Vec3[]>();
   const block = (id: string, dir: Vec3): void => {
     const list = occupied.get(id);
@@ -98,10 +99,10 @@ function makeEntryDir(connections: Connection[], matrices: Map<string, Mat4>, ce
     if (c.kind === 'tee') block(c.host, z);
     if (c.kind === 'flange') block(c.mate, z);
   }
-  return (barId, at) => {
+  const isFree = (barId: string, d: Vec3): boolean => !(occupied.get(barId) ?? []).some((t) => t[0] * d[0] + t[1] * d[1] + t[2] * d[2] > 0.9);
+  const entryDir = (barId: string, at: Vec3): Vec3 => {
     const m = matrices.get(barId)!;
     const out: Vec3 = [at[0] - centre[0], at[1] - centre[1], 0];
-    const taken = occupied.get(barId) ?? [];
     let best: Vec3 = [1, 0, 0];
     let bestScore = -Infinity;
     // Small biases make the choice stable for posts on a diagonal.
@@ -114,7 +115,7 @@ function makeEntryDir(connections: Connection[], matrices: Map<string, Mat4>, ce
     for (const [local, bias] of candidates) {
       const d = transformDir(m, local);
       let score = d[0] * out[0] + d[1] * out[1] + bias;
-      if (taken.some((t) => t[0] * d[0] + t[1] * d[1] + t[2] * d[2] > 0.9)) score -= 1e5;
+      if (!isFree(barId, d)) score -= 1e5;
       if (score > bestScore) {
         bestScore = score;
         best = d;
@@ -122,4 +123,5 @@ function makeEntryDir(connections: Connection[], matrices: Map<string, Mat4>, ce
     }
     return best;
   };
+  return { entryDir, isFree };
 }

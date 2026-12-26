@@ -51,7 +51,7 @@ export function socketInBar(b: JointBuilder, j: BarEndJoint): void {
       // pin pulls the joint tight.
       const draw = 0.2;
       j.tenon.cut({ k: 'cyl', r, z0: -half - 1, z1: half + 1 }, across(z - draw));
-      lockingPin(b, across(z), half, d, `:${j.barId}`);
+      lockingPin(b, across(z), -half, half, d, `:${j.barId}`);
       b.dim('Låssprint', `Ø ${mm(d)} × ${mm(2 * half)}`);
       b.dim('Dragförskjutning', mm(draw));
       break;
@@ -89,14 +89,14 @@ export function socketInBar(b: JointBuilder, j: BarEndJoint): void {
 }
 
 /** D-shaped pin that prints lying on its flat, for full strength across layers. */
-export function lockingPin(b: JointBuilder, m: Mat4, half: number, d: number, suffix: string, head = true): void {
+export function lockingPin(b: JointBuilder, m: Mat4, from: number, to: number, d: number, suffix: string, head = true): void {
   const r = d / 2 - b.c * 0.5;
   const flat = r * 0.72;
   const pin = b.connector('pin', 'Låssprint', m, [0, 1, 0], suffix);
   const headR = r + 1.8;
-  pin.add({ k: 'cyl', r, z0: -half, z1: half + 0.5 }, m);
-  if (head) pin.add({ k: 'cyl', r: headR, z0: half + 0.1, z1: half + 2.4 }, m);
-  pin.cut({ k: 'box', b: [-headR - 1, headR + 1, -headR - 1, -flat, -half - 1, half + 4] }, m);
+  pin.add({ k: 'cyl', r, z0: from, z1: to + 0.5 }, m);
+  if (head) pin.add({ k: 'cyl', r: headR, z0: to + 0.1, z1: to + 2.4 }, m);
+  pin.cut({ k: 'box', b: [-headR - 1, headR + 1, -headR - 1, -flat, from - 1, to + 4] }, m);
 }
 
 /** Tenon that is printed separately, chamfered at both ends. */

@@ -19,6 +19,8 @@ export interface JointEnv {
   features: Map<string, FeatureSet>;
   /** World direction that a cross fastener in this bar should enter from. */
   entryDir: (barId: string, at: Vec3) => Vec3;
+  /** Is the bar's face in this direction free from beams and brackets? */
+  isFree: (barId: string, dir: Vec3) => boolean;
 }
 
 /** Collects the geometry, fasteners and dimensions of a single joint. */

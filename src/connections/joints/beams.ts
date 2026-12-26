@@ -1,4 +1,4 @@
-import { clamp, multiply, rotationX, rotationY, round, translation } from '../../core/math';
+import { clamp, multiply, rotationX, rotationY, round, translation, type Vec3 } from '../../core/math';
 import { mm, tenonSize, type JointBuilder, type Sink } from '../builder';
 import type { BeamPlatformConnection, SocketConnection, TeeConnection } from '../types';
 import { lockingPin } from './barEnd';
@@ -20,8 +20,12 @@ export function buildTee(b: JointBuilder, c: TeeConnection): void {
   const f = c.frame;
 
   if (b.joint.style === 'dovetail') {
-    const base = Math.min(w * 0.6, c.hostWidth * 0.45);
-    const tip = base + 2 * depth * Math.tan((15 * Math.PI) / 180);
+    const flare = Math.tan((15 * Math.PI) / 180);
+    const core = Math.min(c.hostDepth, c.hostWidth) / 2;
+    const base = round(Math.min(w * 0.6, c.hostWidth * 0.4), 1);
+    // Tongues from two neighbouring faces must clear each other inside the post.
+    const deep = round(Math.max(4, Math.min(depth, (core - 1 - base / 2) / (1 + flare))), 1);
+    const tip = base + 2 * deep * flare;
     const tall = (h - 3) / 2;
     // Prism frame: X stays, Y points into the host, Z runs down the beam.
     const pm = multiply(f, rotationX(90));
@@ -29,15 +33,15 @@ export function buildTee(b: JointBuilder, c: TeeConnection): void {
       [-base / 2 - grow, -1.5],
       [base / 2 + grow, -1.5],
       [base / 2 + grow, 0],
-      [tip / 2 + grow, depth + grow],
-      [-tip / 2 - grow, depth + grow],
+      [tip / 2 + grow, deep + grow],
+      [-tip / 2 - grow, deep + grow],
       [-base / 2 - grow, 0],
     ];
     beam.add({ k: 'prism', p: outline(0), z0: h / 2 - tall, z1: h / 2 }, pm);
     host.cut({ k: 'prism', p: outline(b.c), z0: h / 2 - tall - 0.5, z1: h / 2 + 0.05 }, pm);
     const entry = tip / 2 + b.c + 0.2;
-    host.cut({ k: 'box', b: [-entry, entry, -h / 2 + tall + 0.2, -h / 2 + 2 * tall + 1, -1, depth + b.c] }, f);
-    b.dim('Laxstjärt', `${mm(base)} / ${mm(tip)} bred, ${mm(depth)} djup, ${mm(tall)} hög`);
+    host.cut({ k: 'box', b: [-entry, entry, -h / 2 + tall + 0.2, -h / 2 + 2 * tall + 1, -1, deep + b.c] }, f);
+    b.dim('Laxstjärt', `${mm(base)} / ${mm(tip)} bred, ${mm(deep)} djup, ${mm(tall)} hög`);
     b.dim('Vinkel', '15°');
     b.note(`Sätt in regeln ${mm(tall)} för högt och tryck den nedåt tills den låser.`);
     return;
@@ -60,12 +64,18 @@ export function buildTee(b: JointBuilder, c: TeeConnection): void {
   } else if (b.joint.style === 'pin') {
     const d = clamp(Math.round(depth * 0.45), 3, 5);
     const half = c.hostWidth / 2;
-    const cross = multiply(multiply(f, translation(0, y, depth * 0.55)), rotationY(90));
+    // The pin enters from a side face without a beam and stops inside the post.
+    const x: Vec3 = [f[0], f[4], f[8]];
+    const back: Vec3 = [-x[0], -x[1], -x[2]];
+    const turn = b.env.isFree(c.host, x) || !b.env.isFree(c.host, back) ? 90 : -90;
+    const cross = multiply(multiply(f, translation(0, y, depth * 0.55)), rotationY(turn));
+    const end = -tw / 2 - 3;
     const r = b.hole(d);
-    host.cut({ k: 'cyl', r, z0: -half - 1, z1: half + 1 }, cross);
-    beam.cut({ k: 'cyl', r, z0: -tw, z1: tw }, multiply(cross, translation(0.15, 0, 0)));
-    lockingPin(b, cross, half, d, '');
-    b.dim('Låssprint', `Ø ${mm(d)} × ${mm(2 * half)}`);
+    host.cut({ k: 'cyl', r, z0: end - 0.5, z1: half + 1 }, cross);
+    // Shifted towards the beam, so that driving the pin pulls the joint tight.
+    beam.cut({ k: 'cyl', r, z0: -tw, z1: tw }, multiply(multiply(f, translation(0, y, depth * 0.55 - 0.15)), rotationY(turn)));
+    lockingPin(b, cross, end, half, d, '');
+    b.dim('Låssprint', `Ø ${mm(d)} × ${mm(half - end)}`);
   }
 }
 
@@ -91,7 +101,7 @@ export function buildSocket(b: JointBuilder, c: SocketConnection): void {
     const r = b.hole(d);
     coupling.cut({ k: 'cyl', r, z0: -outer - 1, z1: outer + 1 }, across);
     bar.cut({ k: 'cyl', r, z0: -outer - 1, z1: outer + 1 }, multiply(across, translation(0.15, 0, 0)));
-    lockingPin(b, across, outer, d, '');
+    lockingPin(b, across, -outer, outer, d, '');
     b.dim('Låssprint', `Ø ${mm(d)} × ${mm(2 * outer)}`);
   }
 }
