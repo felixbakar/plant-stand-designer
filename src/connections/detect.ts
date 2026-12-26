@@ -272,8 +272,8 @@ function detectThrough(placed: Placed[], out: Connection[]): void {
       if (z0 > -8 || z1 < t + 1) continue;
       const x = local[3];
       const y = local[7];
-      const r = Math.min(bar.c.params.width, bar.c.params.depth) / 2 + 4;
-      if (!onPlate(plate.c.params, x, y, r)) continue;
+      // Close to the edge the hole becomes an open notch.
+      if (!onPlate(plate.c.params, x, y)) continue;
       out.push({
         key: `through:${plate.c.id}:${bar.c.id}`,
         kind: 'through',

@@ -5,6 +5,7 @@ import { definitionOf } from '../library/definitions';
 import { plateRects } from '../library/plateShape';
 import { seamLines } from '../geometry/split';
 import { addBearer } from '../model/bearer';
+import { addConsoles } from '../model/consoles';
 import { bearersOf } from './bearers';
 import { isStanding, sticksOut } from '../model/insidePlate';
 import { straightenPosts } from '../model/straighten';
@@ -51,7 +52,9 @@ function supportIssues(project: Project, path: LoadPath, a: Analysis, byId: Map<
     if (check.onGround) continue;
     const c = byId.get(check.id) as ComponentOf<'platform'>;
     const canPost = plateBelow(c);
-    const posts: Issue['fix'] = canPost ? { label: 'Lägg till hörnstolpar', action: { type: 'corner-posts', platform: c.id } } : undefined;
+    // A shelf that sticks out can be carried by the posts it already has.
+    const consoles = check.supports.length > 0 && check.overhang > 60 && addConsoles(project.components, c.id).added.length > 0;
+    const posts: Issue['fix'] = consoles ? { label: 'Bär upp utan nya stolpar', action: { type: 'consoles', platform: c.id } } : canPost ? { label: 'Lägg till hörnstolpar', action: { type: 'corner-posts', platform: c.id } } : undefined;
     if (check.supports.length === 0) {
       push('error', 'floating-plate', [c.id], `${c.name} svävar`, 'Inget håller upp plattan. Den behöver stolpar, reglar eller fästen.', posts);
       continue;

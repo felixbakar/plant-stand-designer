@@ -10,8 +10,10 @@ import { validateMesh } from '../../src/geometry/kernel/validate';
 import { assemblyRequests } from '../../src/geometry/requests';
 import { catalogItem } from '../../src/library/catalog';
 import { addBearer } from '../../src/model/bearer';
+import { addConsoles } from '../../src/model/consoles';
 import { createComponent, createProject, fromCatalog } from '../../src/model/factory';
 import { projectFromTemplate } from '../../src/model/templates';
+import { analyse } from '../../src/structure/analyse';
 
 /** Volume shared by parts that should only touch. */
 function clashes(project: Project): { a: string; b: string; volume: number }[] {
@@ -143,6 +145,37 @@ test('a bearer lies in its groove and on the cross beams without overlap', () =>
     p.components = g.components;
     const kinds = buildAssembly(p).connections.map((c) => c.connection.kind).filter((k) => k === 'cross' || k === 'beam-platform').sort();
     assert.deepEqual(kinds, ['beam-platform', 'cross', 'cross']);
+    assert.deepEqual(clashes(p), [], joint.style);
+  }
+});
+
+/** A shelf that posts pass through at its edge, sticking out to one side. */
+function overhangingShelf(): Project {
+  const post = (name: string, x: number, y: number, depth = 40) => createComponent('post', { name, position: [x, y, 18], params: { width: 40, depth, length: 482 } }) as Component;
+  return createProject('o', [
+    createComponent('platform', { name: 'base', position: [100, 0, 0], params: { width: 500, depth: 700 } }) as Component,
+    createComponent('platform', { name: 'shelf', position: [54, 146, 225], params: { width: 300, depth: 400 } }) as Component,
+    post('back left', -76, 326), post('back right', 76, 326), post('middle', 0, 0, 80),
+    createComponent('beam', { name: 'back', position: [0, 326, 180], params: { length: 112 } }) as Component,
+    createComponent('beam', { name: 'rail', position: [-76, 0, 128.5], rotation: [0, 0, 90], params: { length: 612, height: 60 } }) as Component,
+    post('front left', -76, -326),
+  ]);
+}
+
+test('an overhanging shelf is carried by the posts it has, without overlap', () => {
+  for (const joint of joints) {
+    const p = overhangingShelf();
+    p.defaultJoint = joint;
+    const before = p.components.filter((c) => c.type === 'post').length;
+    const shelf = p.components[1];
+    const g = addConsoles(p.components, shelf.id);
+    assert.equal(g.added.length, 1, String(g.reason));
+    p.components = g.components;
+    assert.equal(p.components.filter((c) => c.type === 'post').length, before);
+    const assembly = buildAssembly(p);
+    assert.equal(assembly.connections.filter((c) => c.connection.kind === 'through').length, 3);
+    const analysis = analyse(p, assembly);
+    assert.deepEqual(analysis.issues.filter((i) => i.components.includes(shelf.id)).map((i) => i.title), []);
     assert.deepEqual(clashes(p), [], joint.style);
   }
 });

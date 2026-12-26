@@ -2,7 +2,7 @@ import { invertRigid, multiply, poseMatrix, transformBox, transformPoint, type M
 import type { Component } from '../core/types';
 import type { Assembly, ResolvedConnection } from '../connections/types';
 import { definitionOf } from '../library/definitions';
-import { plateCentre } from '../library/plateShape';
+import { onPlate, plateCentre } from '../library/plateShape';
 import { distribute, type Point } from './reactions';
 
 export const GROUND = 'ground';
@@ -109,15 +109,14 @@ export function traceLoads(components: Component[], assembly: Assembly, weight: 
         break;
     }
   }
-  // A plate feels a beam where the beam itself is held up.
-  for (const { plate, beam, ends } of resting) {
-    const held = links.get(beam)!.map((l) => l.at);
-    for (const at of held.length >= 2 ? held : ends) link(plate, beam, at);
-  }
   for (const [owner, list] of flanges) {
     const o = byId.get(owner)!;
     const mates = list.map((r) => (r.connection.kind === 'flange' ? r.connection : null)!);
     const plate = mates.find((m) => byId.get(m.mate)?.type === 'platform' && m.frame[10] > 0.9);
+    // A brace under a beam hands the beam's load to its post.
+    const beam = mates.find((m) => byId.get(m.mate)?.type === 'beam' && m.frame[10] > 0.9);
+    const foot = beam && mates.find((m) => m !== beam && byId.get(m.mate)?.type === 'post');
+    if (beam && foot) link(beam.mate, foot.mate, origin(multiply(beam.frame, [1, 0, 0, beam.holes[0][0], 0, 1, 0, beam.holes[0][1], 0, 0, 1, 0])));
     if (!plate) continue;
     const at = origin(multiply(plate.frame, [1, 0, 0, plate.holes[0][0], 0, 1, 0, plate.holes[0][1], 0, 0, 1, 0]));
     if (o.type === 'foot') {
@@ -126,6 +125,18 @@ export function traceLoads(components: Component[], assembly: Assembly, weight: 
       const post = mates.find((m) => m !== plate && byId.get(m.mate)?.type !== 'platform');
       if (post && !links.get(plate.mate)!.some((l) => l.to === post.mate)) link(plate.mate, post.mate, at);
     }
+  }
+  // A plate feels a beam where the beam itself is held up.
+  for (const { plate, beam, ends } of resting) {
+    const inv = invertRigid(matrices.get(plate)!);
+    const c = byId.get(plate)!;
+    const under = (p: Point): boolean => {
+      const q = transformPoint(inv, [p.x, p.y, c.position[2]]);
+      return c.type === 'platform' && onPlate(c.params, q[0], q[1]);
+    };
+    const near = (p: Point): Point => ends.reduce((a, b) => (Math.hypot(b.x - p.x, b.y - p.y) < Math.hypot(a.x - p.x, a.y - p.y) ? b : a));
+    const held = links.get(beam)!.map((l) => (under(l.at) ? l.at : near(l.at)));
+    for (const at of held.length >= 2 ? held : ends) link(plate, beam, at);
   }
   // Plates hung on a neighbour get help from the edge keys when they lack support.
   for (const r of assembly.connections) {

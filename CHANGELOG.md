@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.11.0
+
+- A shelf that sticks out can be carried without new posts: a beam in a groove
+  near the free edge, held up by braces from the posts it already has. Beams
+  just below the shelf are lifted so that it rests on them.
+- Posts that pass through a plate at its edge get a notch and a supporting bolt.
+  They used to run through the plate without being joined to it.
+
 ## 1.10.0
 
 - Bearers: a beam along the underside of a plate that lies in a groove and rests

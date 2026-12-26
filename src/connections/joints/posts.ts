@@ -1,4 +1,5 @@
-import { multiply, rotationX, translation, type Mat4 } from '../../core/math';
+import { onPlate } from '../../library/plateShape';
+import { multiply, rotationX, transformPoint, translation, type Mat4 } from '../../core/math';
 import type { Component } from '../../core/types';
 import { engagement, mm, tenonSize, type JointBuilder, type Sink } from '../builder';
 import type { EndRef, PostPlatformConnection, SpliceConnection, StackConnection, ThroughConnection } from '../types';
@@ -119,7 +120,14 @@ export function buildThrough(b: JointBuilder, c: ThroughConnection, plate: Compo
   const hx = c.w / 2 + b.c;
   const hy = c.d / 2 + b.c;
   b.seat(c.platform, c.frame, hx + 6, hy + 6);
-  b.on(c.platform).cut({ k: 'box', b: [-hx, hx, -hy, hy, -1, c.thickness + 1] }, c.frame);
+  // A thin wall towards the edge of the plate would only break off.
+  const local = multiply(b.env.inverses.get(c.platform)!, c.frame);
+  const open = (x: number, y: number): number => {
+    const p = transformPoint(local, [x, y, 0]);
+    return plate.type === 'platform' && !onPlate(plate.params, p[0], p[1]) ? 60 : 0;
+  };
+  const cut: [number, number, number, number] = [-hx - open(-hx - 5, 0), hx + open(hx + 5, 0), -hy - open(0, -hy - 5), hy + open(0, hy + 5)];
+  b.on(c.platform).cut({ k: 'box', b: [...cut, -1, c.thickness + 1] }, c.frame);
   const bolt = b.joint.style === 'screw';
   const d = bolt ? b.screw.clear : Math.max(5, Math.min(10, Math.round(c.w * 0.22)));
   const half = c.w / 2 + 9;

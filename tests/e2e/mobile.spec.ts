@@ -145,3 +145,22 @@ test('a shelf in pieces gets a bearer in a groove from the check', async ({ page
   expect((await component(page, 'Bärregel 1')).params).toMatchObject({ width: 24 });
   await expect(page.getByRole('button', { name: 'Lägg till bärregel' })).toHaveCount(0);
 });
+
+test('a shelf that sticks out is carried without new posts', async ({ page }) => {
+  await openApp(page);
+  await page.evaluate(() => {
+    const s = window.__stand!.project.getState();
+    const shelf = s.project.components.find((c) => c.name === 'Plattform 2')!;
+    s.patchComponents([shelf.id], (c) => ({ ...c, position: [c.position[0] + 70, c.position[1], c.position[2]], params: { ...c.params, width: 380 } }) as typeof c);
+    s.select([shelf.id]);
+  });
+  await ready(page);
+  const posts = (await project(page)).components.filter((c) => c.type === 'post').length;
+  await page.locator('.dock button').first().tap();
+  await page.getByRole('button', { name: /Bär upp utan nya stolpar/ }).tap();
+  await expect(page.locator('.toast').last()).toContainText('utan nya stolpar');
+  await ready(page);
+  const after = (await project(page)).components;
+  expect(after.filter((c) => c.type === 'post').length).toBe(posts);
+  expect(after.filter((c) => c.type === 'brace').length).toBe(2);
+});
