@@ -15,6 +15,7 @@ export const DEFAULT_PRINTER: PrinterSettings = {
   filamentPrice: 250,
   looseTenons: true,
   autoSplit: true,
+  engrave: true,
   screw: 'M4',
 };
 

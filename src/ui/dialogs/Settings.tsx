@@ -33,6 +33,7 @@ export function SettingsDialog(): JSX.Element {
           <NumberField label="Höjd Z" value={p.bed[2]} unit="mm" min={80} max={1000} step={1} onChange={(v) => bed(2, v)} />
         </div>
         <ToggleField label="Dela stora delar" value={p.autoSplit} hint="Plattor delas med laxstjärtar och långa reglar skarvas med tapp, så att allt ryms på bädden." onChange={(autoSplit) => patch({ autoSplit })} />
+        <ToggleField label="Gravera delnummer" value={p.engrave} hint="Ett halv millimeter djupt nummer på en yta som inte syns när stället är monterat. Finns i STL-filerna men visas inte i 3D-vyn." onChange={(engrave) => patch({ engrave })} />
       </Section>
       <Section title="Toleranser">
         {num('tolerance', 'Spel per sida', 'mm', 0, 0.8, 0.05, 'Grundvärdet för delar som ska skjutas ihop.')}

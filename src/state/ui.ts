@@ -22,6 +22,8 @@ export interface UiState extends Preferences {
   measuring: boolean;
   /** 0 = assembled, 1 = fully pulled apart. */
   explode: number;
+  /** Current step of the building guide, or null when it is closed. */
+  guide: number | null;
   /** Show inner tenons and pins through the parts. */
   xray: boolean;
   dialog: Dialog;
@@ -46,6 +48,7 @@ export const useUi = create<UiState>()((set, get) => ({
   multi: false,
   measuring: false,
   explode: 0,
+  guide: null,
   xray: false,
   dialog: null,
   sheet: null,

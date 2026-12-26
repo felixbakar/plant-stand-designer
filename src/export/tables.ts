@@ -74,10 +74,10 @@ export function specificationTables(s: Specification): Table[] {
     },
     {
       title: 'Utskriftslista',
-      columns: ['Antal', 'Del', 'Fil', 'Storlek på bädden', 'Vikt/st', 'Tid/st', 'Material'],
-      rows: s.parts.map((p) => [String(p.count), p.name, p.file, `${num(p.size.x)} × ${num(p.size.y)} × ${num(p.size.z)}`, grams(p.each.grams), duration(p.each.minutes), MATERIALS[p.material].label]),
-      numeric: [0, 4, 5],
-      widths: [0.6, 2.3, 2.3, 1.9, 0.9, 1.2, 1],
+      columns: ['Nr', 'Antal', 'Del', 'Fil', 'Storlek på bädden', 'Vikt/st', 'Tid/st', 'Material'],
+      rows: s.parts.map((p) => [String(p.number), String(p.count), p.name, p.file, `${num(p.size.x)} × ${num(p.size.y)} × ${num(p.size.z)}`, grams(p.each.grams), duration(p.each.minutes), MATERIALS[p.material].label]),
+      numeric: [0, 1, 5, 6],
+      widths: [0.5, 0.7, 2.2, 2.7, 1.9, 0.9, 1.3, 0.9],
     },
     {
       title: 'Belastning',

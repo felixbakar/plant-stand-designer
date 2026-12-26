@@ -9,6 +9,7 @@ import { useProject } from '../../state/project';
 import { useUi } from '../../state/ui';
 import { estimatePart, sumEstimates } from '../../structure/estimate';
 import { MATERIALS } from '../../structure/materials';
+import { openGuide } from '../actions';
 import { NumberField, Section, SelectField, TextField, ToggleField } from '../controls/fields';
 
 /** Shown when nothing is selected: figures and defaults for the whole stand. */
@@ -36,6 +37,7 @@ export function ProjectDefaults(): JSX.Element {
             <div><dt>Materialkostnad</dt><dd>{kronor(total.cost)}</dd></div>
           </dl>
           <button type="button" className="button" onClick={() => useUi.getState().set({ dialog: 'specification' })}>Visa alla mått</button>
+          <button type="button" className="button" onClick={openGuide}>Monteringsguide</button>
         </Section>
         <Section title="Material">
           <SelectField

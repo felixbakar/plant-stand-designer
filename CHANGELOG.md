@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.1.0
+
+- Building guide: every step in 3D with part numbers, fasteners and instructions,
+  also included in the PDF with a picture per step.
+- Part numbers engraved on hidden faces of the exported parts, and used in file
+  names, the print list and the guide.
+- Remove button next to the view cube, and a clearer look for selected parts.
+- Finds beams that are only held at one end.
+- Works offline after the first visit.
+
 ## 1.0.0
 
 First public version.

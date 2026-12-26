@@ -11,6 +11,7 @@ import { applyFix, duplicate, type Generated } from '../model/operations';
 import { fitBetween, placeNew } from '../model/placement';
 import { projectFromTemplate } from '../model/templates';
 import { production, useDerived, whenReady, type Production } from '../state/derived';
+import { currentGuide, partNumbers } from '../state/guide';
 import { useProject } from '../state/project';
 import { useUi } from '../state/ui';
 import * as store from '../storage/projects';
@@ -79,6 +80,14 @@ export function toggleHidden(ids: string[], hidden: boolean): void {
   doc().patchComponents(ids, (c) => ({ ...c, hidden }));
 }
 
+/** Opens the building guide once all parts are ready. */
+export async function openGuide(): Promise<void> {
+  if (doc().project.components.length === 0) return;
+  ui().set({ dialog: null, sheet: null });
+  await whenReady();
+  ui().set({ guide: 0, explode: 0, measuring: false });
+}
+
 /* ------------------------------------------------------------------ */
 /* Projects                                                            */
 /* ------------------------------------------------------------------ */
@@ -138,7 +147,7 @@ export async function save(): Promise<void> {
 
 function open(project: Project, dirty = false): void {
   doc().open(project, dirty);
-  ui().set({ dialog: null, explode: 0, measuring: false });
+  ui().set({ dialog: null, explode: 0, measuring: false, guide: null });
 }
 
 export async function openStored(id: string): Promise<void> {
@@ -274,7 +283,8 @@ export async function runExport(kind: ExportKind): Promise<void> {
     case 'pdf': {
       const { specificationPdf } = await import('../export/pdf');
       const image = viewport ? dataUrlBytes(viewport.picture(900, 900)) : undefined;
-      download(`${base}-matt.pdf`, await specificationPdf(p.specification, project.components, image), 'application/pdf');
+      const steps = currentGuide().map((s, i) => ({ step: s, image: viewport ? dataUrlBytes(viewport.picture(720, 720, i)) : undefined }));
+      download(`${base}-matt.pdf`, await specificationPdf(p.specification, project.components, image, { steps, numbers: partNumbers() }), 'application/pdf');
       break;
     }
     case 'copy': {
@@ -290,6 +300,6 @@ export async function runExport(kind: ExportKind): Promise<void> {
 
 /** One part, flat on the bed or where it sits in the stand. */
 export function exportPart(g: PrintGroup, placed: boolean): void {
-  const bytes = placed ? writeStl(g.items.map((i) => ({ mesh: i.part.mesh, matrix: i.pose })), g.file) : printStl(g);
-  download(`${g.file}${placed ? '-monterad' : ''}.stl`, bytes, 'model/stl');
+  const bytes = placed ? writeStl(g.items.map((i) => ({ mesh: i.part.mesh, matrix: i.pose })), g.file) : printStl(g, doc().project);
+  download(`nr${String(g.number).padStart(2, '0')}-${g.file}${placed ? '-monterad' : ''}.stl`, bytes, 'model/stl');
 }

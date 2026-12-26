@@ -61,7 +61,7 @@ test('identical parts are grouped', () => {
 
 test('exported STL files are closed after rounding to float32', () => {
   for (const g of all.groups) {
-    const bytes = printStl(g);
+    const bytes = printStl(g, project);
     assert.equal(bytes.length, 84 + readStl(bytes).count * 50);
     assert.equal(openEdges(bytes), 0, g.name);
     const { triangles } = readStl(bytes);

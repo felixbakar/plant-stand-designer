@@ -7,7 +7,7 @@ import { hardwareLabel } from '../../export/specification';
 import { production, useDerived, whenReady, type Production } from '../../state/derived';
 import { useProject } from '../../state/project';
 import { useUi } from '../../state/ui';
-import { exportPart, runExport, type ExportKind } from '../actions';
+import { exportPart, openGuide, runExport, type ExportKind } from '../actions';
 import { Dialog } from '../controls/Dialog';
 import { Section, Segmented } from '../controls/fields';
 
@@ -35,7 +35,7 @@ function PartRow({ g, placed }: { g: PrintGroup; placed: boolean }): JSX.Element
     <li className="print-part">
       <span className="qty">{g.items.length}×</span>
       <div>
-        <strong>{g.items.length > 1 ? g.name.replace(/ \d+(?=,|$)/, '') : g.name}</strong>
+        <strong>Nr {g.number}: {g.items.length > 1 ? g.name.replace(/ \d+(?=,|$)/, '') : g.name}</strong>
         <span>{num(x)} × {num(y)} × {num(z)} mm, {grams(g.estimate.grams)}, {duration(g.estimate.minutes)} styck</span>
         {g.items.length > 1 && !g.connector && <span>För {g.items.map((i) => i.name).join(', ')}</span>}
         <span>{PRINT_NOTES[g.part.note]}</span>
@@ -79,6 +79,10 @@ export function ExportDialog(): JSX.Element {
         <Big kind="csv" title="Mått till Excel (CSV)" note="Semikolon och decimalkomma" />
         <Big kind="json" title="Mått som JSON" note="För andra program" />
         <Big kind="project" title="Projektfil" note="Öppnas igen under Projekt" />
+        <button type="button" className="export" onClick={() => void openGuide()}>
+          <strong>Monteringsguide</strong>
+          <span>Steg för steg i 3D. Följer även med i PDF:en</span>
+        </button>
         <Big kind="png" title="Bild (PNG)" note="Stället på genomskinlig bakgrund" />
       </div>
       <Section

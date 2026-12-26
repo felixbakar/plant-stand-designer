@@ -55,3 +55,20 @@ test('dialogs fit the screen', async ({ page }) => {
   await expect(page.locator('.project')).toHaveCount(1);
   await inside();
 });
+
+test('the building guide walks through every step', async ({ page }) => {
+  const errors = await openApp(page);
+  await page.locator('.dock').getByRole('button', { name: 'Projekt' }).click();
+  await page.getByRole('button', { name: 'Monteringsguide' }).click();
+  await expect(page.locator('.guide')).toContainText('Steg 1 av 5');
+  await expect(page.locator('.dim-measure')).toHaveText(['nr 1']);
+  for (let i = 2; i <= 5; i++) {
+    await page.getByRole('button', { name: 'Nästa steg' }).click();
+    await expect(page.locator('.guide')).toContainText(`Steg ${i} av 5`);
+  }
+  await expect(page.locator('.guide')).toContainText('översta plattan');
+  await page.getByRole('button', { name: 'Klart' }).click();
+  await expect(page.locator('.guide')).toHaveCount(0);
+  await expect(page.locator('.view-tools')).toBeVisible();
+  expect(errors).toEqual([]);
+});

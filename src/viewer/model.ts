@@ -27,13 +27,13 @@ export class ModelView {
 
   constructor(private readonly materials: MaterialSet) {}
 
-  sync(project: Project, connectors: ConnectorPart[], parts: Map<string, BuiltPart[]>, explode: number): void {
+  sync(project: Project, connectors: ConnectorPart[], parts: Map<string, BuiltPart[]>, explode: number, only: Set<string> | null = null): void {
     this.bounds = this.measure(project.components);
     const seen = new Set<string>();
     for (const c of project.components) {
       seen.add(c.id);
       const v = this.view(this.components, c.id);
-      v.group.visible = !c.hidden;
+      v.group.visible = only ? only.has(c.id) : !c.hidden;
       this.place(v, poseMatrix(c.position, c.rotation), boxCenter(componentBounds(c)), explode);
       const list = parts.get(c.id) ?? null;
       if (list !== v.parts || v.meshes.length === 0) this.fill(v, list, c);
@@ -50,7 +50,7 @@ export class ModelView {
       const list = parts.get(k.id) ?? null;
       if (list && list !== v.parts) this.fill(v, list, null);
       // A tenon disappears together with the parts it joins.
-      v.group.visible = hidden.size === 0 || !k.id.split(/[:.#]/).some((s) => hidden.has(s));
+      v.group.visible = only ? only.has(k.id) : hidden.size === 0 || !k.id.split(/[:.#]/).some((s) => hidden.has(s));
     }
     this.prune(this.connectors, live);
   }

@@ -5,6 +5,7 @@ import { useUi } from '../state/ui';
 import { Viewport } from '../viewer/viewport';
 import { removeSelection, setViewport } from './actions';
 import { Icon, type IconName } from './controls/Icon';
+import { GuidePanel } from './GuidePanel';
 import { useDark } from './hooks';
 
 function ToolButton({ icon, label, on, onClick }: { icon: IconName; label: string; on?: boolean; onClick: () => void }): JSX.Element {
@@ -70,6 +71,7 @@ export function ViewportHost(): JSX.Element {
   const [problem, setProblem] = useState(false);
   const pending = useDerived((s) => s.pending);
   const empty = useProject((s) => s.project.components.length === 0);
+  const guide = useUi((s) => s.guide !== null);
   const dark = useDark();
 
   useEffect(() => {
@@ -91,14 +93,13 @@ export function ViewportHost(): JSX.Element {
   useEffect(() => instance.current?.setDark(dark), [dark]);
 
   return (
-    <div className="viewport">
+    <div className={guide ? 'viewport guided' : 'viewport'}>
       <div className="canvas" ref={canvas} />
       <div className="labels" ref={labels} />
       <div className="readout" ref={readout} hidden />
       <div className="cube" ref={cube} role="group" aria-label="Välj vy" />
-      <RemoveButton />
-      <ViewTools />
-      {pending > 0 && <p className="busy" role="status">Räknar ut {pending} {pending === 1 ? 'del' : 'delar'}</p>}
+      {guide ? <GuidePanel /> : <><RemoveButton /><ViewTools /></>}
+      {pending > 0 && !guide && <p className="busy" role="status">Räknar ut {pending} {pending === 1 ? 'del' : 'delar'}</p>}
       {empty && !problem && (
         <div className="empty-view">
           <p>Projektet är tomt.</p>

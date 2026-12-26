@@ -201,6 +201,8 @@ export interface PrinterSettings {
   looseTenons: boolean;
   /** Divide parts that do not fit the bed. */
   autoSplit: boolean;
+  /** Engrave part numbers on hidden faces of exported parts. */
+  engrave: boolean;
   /** Screw size. */
   screw: ScrewSize;
 }

@@ -3,13 +3,14 @@ import { boxCenter, mergeBoxes, poseMatrix, transformPoint, type Box3, type Vec3
 import type { Component } from '../core/types';
 import { definitionOf } from '../library/definitions';
 import { setLevelGap, withParam } from '../model/operations';
+import { currentGuide, partNumbers } from '../state/guide';
 import { useDerived } from '../state/derived';
 import { selectedComponents, useProject } from '../state/project';
 import { useUi } from '../state/ui';
 import { Dimensions, type Measured } from './dimensions';
 import { Drag } from './drag';
 import { GizmoView, type Grip } from './gizmo';
-import { Labels } from './labels';
+import { Labels, type LabelSpec } from './labels';
 import { MaterialSet } from './materials';
 import { componentBounds, ModelView } from './model';
 import { Floor, Plants } from './scenery';
@@ -64,6 +65,8 @@ export class Viewport {
   private dark = false;
   private framed = false;
   private zoom = 0;
+  /** Guide step to draw instead of the one on screen, for pictures. */
+  private pictureStep: number | null = null;
 
   constructor(private readonly el: ViewportElements) {
     this.stage = new Stage(el.canvas, () => this.beforeRender());
@@ -117,7 +120,8 @@ export class Viewport {
         if (s.xray !== old.xray) this.syncLook();
         if (s.showGrid !== old.showGrid) this.floor.setGridVisible(s.showGrid);
         if (s.measuring !== old.measuring) this.measured = null;
-        if (s.gizmo !== old.gizmo || s.measuring !== old.measuring || s.explode !== old.explode) this.syncOverlay();
+        if (s.guide !== old.guide) this.syncModel();
+        if (s.guide !== old.guide || s.gizmo !== old.gizmo || s.measuring !== old.measuring || s.explode !== old.explode) this.syncOverlay();
         this.stage.invalidate();
       }),
     );
@@ -143,8 +147,9 @@ export class Viewport {
     const { project } = useProject.getState();
     const { assembly, parts } = useDerived.getState();
     const { explode } = useUi.getState();
-    this.model.sync(project, assembly.connectors, parts, explode);
-    this.plants.update(project.components, project.appearance.showPlants && explode === 0);
+    const guide = this.guideParts();
+    this.model.sync(project, assembly.connectors, parts, guide ? 0 : explode, guide?.shown ?? null);
+    this.plants.update(project.components, project.appearance.showPlants && explode === 0 && !guide);
     this.floor.setHeight(this.model.extent.min[2]);
     this.stage.aimSun(this.model.extent);
     this.syncHighlight();
@@ -160,8 +165,28 @@ export class Viewport {
     const { selection } = useProject.getState();
     const { analysis } = useDerived.getState();
     const bad = new Set(analysis.issues.filter((i) => i.severity === 'error').flatMap((i) => i.components));
-    this.model.highlight(selection, this.hover, bad);
+    const guide = this.guideParts();
+    if (guide) this.model.highlight(guide.current, null, new Set());
+    else this.model.highlight(selection, this.hover, bad);
     this.stage.invalidate();
+  }
+
+  /** Parts that are in place at the current guide step, and those just added. */
+  private guideParts(): { shown: Set<string>; current: string[] } | null {
+    const step = this.pictureStep ?? useUi.getState().guide;
+    if (step === null) return null;
+    const steps = currentGuide();
+    const i = Math.min(step, steps.length - 1);
+    return { shown: new Set(steps.slice(0, i + 1).flatMap((s) => [...s.components, ...s.connectors])), current: steps[i]?.components ?? [] };
+  }
+
+  /** Part numbers floating on the parts that the guide step adds. */
+  private guideLabels(current: string[]): LabelSpec[] {
+    const numbers = partNumbers();
+    const { project } = useProject.getState();
+    return project.components
+      .filter((c) => current.includes(c.id) && numbers.has(c.id))
+      .map((c) => ({ id: `nr:${c.id}`, at: boxCenter(componentBounds(c)), text: `nr ${numbers.get(c.id)!.join('+')}`, tone: 'measure' as const }));
   }
 
   private syncOverlay(): void {
@@ -170,6 +195,14 @@ export class Viewport {
     const ui = useUi.getState();
     const chosen = selectedComponents(state).filter((c) => !c.hidden);
     const pulled = ui.explode > 0;
+    const guide = this.guideParts();
+    if (guide) {
+      this.gizmo.clear();
+      this.dimensions.build([], [], false, null, { setParam: () => undefined, setGap: () => undefined });
+      this.labels.set(this.guideLabels(guide.current));
+      this.syncHighlight();
+      return;
+    }
     const centre: Vec3 = chosen.length > 0 ? boxCenter(mergeBoxes(chosen.map(componentBounds))) : [0, 0, 0];
     if (ui.measuring || pulled) this.gizmo.clear();
     else this.gizmo.show(ui.gizmo, centre, chosen, window.matchMedia('(pointer: coarse)').matches);
@@ -306,6 +339,7 @@ export class Viewport {
     const touch = e.pointerType !== 'mouse';
     const ui = useUi.getState();
     this.aim(e);
+    if (ui.guide !== null) return;
     const grip = ui.measuring || ui.explode > 0 ? null : this.gizmo.pick(this.ray);
     const hit = this.model.pick(this.ray);
     const { selection } = useProject.getState();
@@ -381,6 +415,7 @@ export class Viewport {
   }
 
   private hoverAt(e: PointerEvent): void {
+    if (useUi.getState().guide !== null) return;
     this.aim(e);
     const measuring = useUi.getState().measuring;
     const before = this.gizmo.highlighted;
@@ -436,17 +471,21 @@ export class Viewport {
   /* Services                                                          */
   /* ---------------------------------------------------------------- */
 
-  /** PNG of the stand without selection, grid or handles. */
-  picture(width: number, height: number): string {
+  /** PNG of the stand without selection, grid or handles, optionally at a guide step. */
+  picture(width: number, height: number, step: number | null = null): string {
+    this.pictureStep = step;
+    if (step !== null) this.syncModel();
     const hidden = [this.gizmo.group, this.dimensions.lines, this.guides];
     const grid = useUi.getState().showGrid;
     hidden.forEach((o) => (o.visible = false));
     this.floor.setGridVisible(false);
-    this.model.highlight([], null, new Set());
+    this.model.highlight(this.guideParts()?.current ?? [], null, new Set());
     const url = this.stage.snapshot(width, height, this.model.extent);
+    this.pictureStep = null;
     hidden.forEach((o) => (o.visible = true));
     this.floor.setGridVisible(grid);
-    this.syncHighlight();
+    if (step !== null) this.syncModel();
+    else this.syncHighlight();
     return url;
   }
 

@@ -1,7 +1,8 @@
 import { degrees, PDFDocument, rgb, StandardFonts, type PDFFont, type PDFPage, type RGB } from 'pdf-lib';
 import type { Component } from '../core/types';
 import { drawView, type Drawing, type ViewName } from './drawing';
-import type { Specification } from './specification';
+import type { GuideStep } from '../model/guide';
+import { hardwareLabel, type Specification } from './specification';
 import { specificationTables, type Table } from './tables';
 
 const A4: [number, number] = [595.28, 841.89];
@@ -174,8 +175,52 @@ function drawDrawing(l: Layout, d: Drawing, x: number, y: number, w: number, h: 
   l.page.drawText(safe(d.title), { x: x + 2, y: y + h - 9, size: 8, font: l.bold, color: SOFT });
 }
 
+export interface GuidePages {
+  steps: { step: GuideStep; image?: Uint8Array }[];
+  numbers: Map<string, number[]>;
+}
+
+/** Building guide with one picture per step. */
+async function drawGuide(l: Layout, guide: GuidePages): Promise<void> {
+  const size = 190;
+  l.newPage();
+  l.text('Montering', MARGIN, 15, { font: l.bold });
+  l.y -= 26;
+  for (const [i, { step, image }] of guide.steps.entries()) {
+    l.need(size + 16);
+    const top = l.y;
+    if (image) {
+      const png = await l.doc.embedPng(image);
+      l.page.drawImage(png, { x: MARGIN, y: top - size + 10, width: size, height: size });
+    }
+    const x = MARGIN + size + 22;
+    const width = A4[0] - MARGIN - x;
+    l.text(`${i + 1}. ${step.title}`, x, 11.5, { font: l.bold });
+    l.y -= 17;
+    const used = new Map<number, number>();
+    for (const id of [...step.components, ...step.connectors]) {
+      for (const n of guide.numbers.get(id) ?? []) used.set(n, (used.get(n) ?? 0) + 1);
+    }
+    const parts = [...used].sort((a, b) => a[0] - b[0]).map(([n, count]) => `${count} st nr ${n}`);
+    const line = (t: string, color = INK): void => {
+      for (const row of l.wrap(t, width, 9)) {
+        l.text(row, x, 9, { color });
+        l.y -= 12.5;
+      }
+    };
+    line(`Delar: ${parts.join(', ')}`, SOFT);
+    if (step.hardware.length > 0) line(`Beslag: ${step.hardware.map((h) => `${h.count} st ${hardwareLabel(h).toLowerCase().replace(/ m(\d)/, ' M$1')}`).join(', ')}`, SOFT);
+    l.y -= 4;
+    for (const t of step.text) {
+      line(t);
+      l.y -= 2;
+    }
+    l.y = Math.min(l.y, top - size) - 10;
+  }
+}
+
 /** Complete construction sheet: drawings, tables, loads and assumptions. */
-export async function specificationPdf(s: Specification, components: Component[], image?: Uint8Array): Promise<Uint8Array> {
+export async function specificationPdf(s: Specification, components: Component[], image?: Uint8Array, guide?: GuidePages): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
   doc.setTitle(s.project);
   doc.setCreator('Plant Stand Designer');
@@ -210,6 +255,10 @@ export async function specificationPdf(s: Specification, components: Component[]
 
   for (const t of specificationTables(s)) drawTable(l, t);
 
+  if (guide && guide.steps.length > 0) {
+    await drawGuide(l, guide);
+    l.newPage();
+  }
   if (s.loads.findings.length > 0) {
     l.need(50);
     l.text('Att kontrollera', MARGIN, 11.5, { font: bold });

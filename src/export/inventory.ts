@@ -22,6 +22,8 @@ export interface Item {
 /** Identical bodies that are printed from the same file. */
 export interface PrintGroup {
   id: string;
+  /** Part number, engraved on the part and used in the building guide. */
+  number: number;
   name: string;
   /** File name without extension, safe on every system. */
   file: string;
@@ -108,6 +110,7 @@ export function groupItems(items: Item[], project: Project): PrintGroup[] {
     const flat = (sx <= bx && sy <= by) || (sx <= by && sy <= bx) || Math.max(sx, sy) + Math.min(sx, sy) <= diagonal;
     groups.push({
       id: `${item.owner}:${item.part.label}`,
+      number: 0,
       name: item.name,
       file: '',
       items: [item],
@@ -118,8 +121,11 @@ export function groupItems(items: Item[], project: Project): PrintGroup[] {
       fitsBed: flat && sz <= bz,
     });
   }
+  // Loose tenons and pins come last; they are told apart by their size.
+  groups.sort((a, b) => Number(a.connector) - Number(b.connector));
   const used = new Set<string>();
-  for (const g of groups) {
+  for (const [i, g] of groups.entries()) {
+    g.number = i + 1;
     const base = fileName(g.items.length > 1 ? g.name.replace(/ \d+(?=,|$)/, '') : g.name);
     let f = base;
     for (let i = 2; used.has(f); i++) f = `${base}-${i}`;
@@ -127,6 +133,19 @@ export function groupItems(items: Item[], project: Project): PrintGroup[] {
     g.file = f;
   }
   return groups;
+}
+
+/** Part numbers by component and connector id. */
+export function numbersByOwner(groups: PrintGroup[]): Map<string, number[]> {
+  const out = new Map<string, number[]>();
+  for (const g of groups) {
+    for (const i of g.items) {
+      const list = out.get(i.owner);
+      if (!list) out.set(i.owner, [g.number]);
+      else if (!list.includes(g.number)) list.push(g.number);
+    }
+  }
+  return out;
 }
 
 /** Component space to a position flat on the print bed, starting at the origin. */

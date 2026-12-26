@@ -37,6 +37,7 @@ export interface SpecJoint {
 }
 
 export interface SpecPrintPart {
+  number: number;
   name: string;
   file: string;
   count: number;
@@ -167,8 +168,9 @@ export function buildSpecification(project: Project, assembly: Assembly, groups:
     material: { id: project.material, label: MATERIALS[project.material].label },
     printer: project.printer,
     parts: groups.map((g) => ({
+      number: g.number,
       name: g.items.length > 1 ? g.name.replace(/ \d+(?=,|$)/, '') : g.name,
-      file: `${g.file}.stl`,
+      file: `nr${String(g.number).padStart(2, '0')}-${g.file}.stl`,
       count: g.items.length,
       material: g.material,
       size: { x: round(g.part.printSize[0], 1), y: round(g.part.printSize[1], 1), z: round(g.part.printSize[2], 1) },
