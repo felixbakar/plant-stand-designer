@@ -1,10 +1,10 @@
 import type { JSX } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { add, type Vec3 } from '../../core/math';
-import type { Component, MaterialId, ParamValue } from '../../core/types';
+import type { Component, MaterialId, ParamValue, PlatformParams } from '../../core/types';
 import { definitionOf } from '../../library/definitions';
 import type { Field } from '../../library/types';
-import { plateArea } from '../../library/plateShape';
+import { lipWidth, plateArea } from '../../library/plateShape';
 import { useDerived } from '../../state/derived';
 import { selectedComponents, useProject } from '../../state/project';
 import { MATERIALS } from '../../structure/materials';
@@ -36,10 +36,32 @@ function Parameters({ list }: { list: Component[] }): JSX.Element {
     if (f.kind === 'toggle') return <ToggleField key={f.key} label={f.label} value={value as boolean} disabled={locked} hint={f.hint} onChange={change} />;
     return <SelectField key={f.key} label={f.label} value={value as string} mixed={mixed} options={f.options ?? []} disabled={locked} hint={f.hint} onChange={change} />;
   };
+  /** One field for both arms of an L-shaped tray, measured between the rims. */
+  const clearWidth =
+    first.type === 'platform' && first.params.shape === 'l' && first.params.lip > 0 && list.length === 1 ? (
+        <NumberField
+        key="clear"
+          label="Innermått mellan kanterna"
+          value={Math.min(first.params.sideArm, first.params.backArm) - 2 * lipWidth(first.params)}
+          mixed={first.params.sideArm !== first.params.backArm}
+          unit="mm" min={34} max={1000} step={1} disabled={locked}
+          hint="Fritt mått inne i L:et, samma för båda armarna."
+          onChange={(v) => {
+            const arm = v + 2 * lipWidth(first.params as PlatformParams);
+            setParam(ids, 'sideArm', arm);
+            setParam(ids, 'backArm', arm);
+          }}
+        />
+    ) : null;
   return (
     <>
       {groups.map((g) => (
-        <Section key={g} title={g}>{fields.filter((f) => f.group === g).map(control)}</Section>
+        <Section key={g} title={g}>
+          {fields.filter((f) => f.group === g).flatMap((f) => (f.key === 'depth' ? [control(f), clearWidth] : [control(f)]))}
+          {g === 'Mått' && first.type === 'platform' && first.params.lip > 0 && list.length === 1 && (
+            <NumberField label="Höjd med kant" value={first.params.thickness + first.params.lip} unit="mm" min={first.params.thickness + 1} max={first.params.thickness + 100} step={1} disabled={locked} hint="Ändrar kanten. Bottnens tjocklek är densamma." onChange={(v) => setParam(ids, 'lip', v - (first.params as { thickness: number }).thickness)} />
+          )}
+        </Section>
       ))}
     </>
   );

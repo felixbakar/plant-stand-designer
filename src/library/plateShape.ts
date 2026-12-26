@@ -5,16 +5,19 @@ export type Corner = PlatformParams['notchCorner'];
 export type Point2 = [number, number];
 export type Rect = [x0: number, x1: number, y0: number, y1: number];
 
-type Shape = Pick<PlatformParams, 'width' | 'depth' | 'shape' | 'notchWidth' | 'notchDepth' | 'notchCorner'>;
+type Shape = Pick<PlatformParams, 'width' | 'depth' | 'shape' | 'sideArm' | 'backArm' | 'notchCorner'>;
 
 /** Direction from the centre towards the missing corner. */
 export const cornerSigns = (c: Corner): Point2 => [c === 'fr' || c === 'br' ? 1 : -1, c === 'br' || c === 'bl' ? 1 : -1];
 
-/** Size of the cut-out, always leaving arms of at least 40 mm. */
+/** Size of the cut-out. Arms are at least 40 mm wide and the opening at least 20 mm. */
 export function notchSize(p: Shape): Point2 {
   if (p.shape !== 'l') return [0, 0];
-  return [Math.min(p.notchWidth, p.width - 40), Math.min(p.notchDepth, p.depth - 40)];
+  return [Math.max(20, p.width - Math.max(40, p.sideArm)), Math.max(20, p.depth - Math.max(40, p.backArm))];
 }
+
+/** Thickness of the raised rim. */
+export const lipWidth = (p: Pick<PlatformParams, 'ribWidth' | 'lip'>): number => (p.lip > 0 ? Math.max(2.4, p.ribWidth) : 0);
 
 /** The missing rectangle of an L-shape. */
 export function notchRect(p: Shape): Rect | null {

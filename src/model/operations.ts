@@ -5,8 +5,9 @@ import type { Assembly } from '../connections/types';
 import { DEFINITIONS } from '../library/definitions';
 import type { Field, ResizeHandle } from '../library/types';
 import type { Fix } from '../structure/types';
+import { cornerSigns } from '../library/plateShape';
 import { createComponent, nextName, numbered } from './factory';
-import { beamBetween, centrePost, cornerPosts, highBeamZ, topOf } from './generators';
+import { beamBetween, centrePost, cornerPosts, highBeamZ, onPlatform, topOf } from './generators';
 import { sanitiseParam } from './migrate';
 
 type Platform = ComponentOf<'platform'>;
@@ -28,6 +29,39 @@ export function withParam(c: Component, key: string, value: ParamValue): Compone
   const params = c.params as unknown as Record<string, ParamValue>;
   const next = sanitiseParam(field, value, params[key]);
   return next === params[key] ? c : ({ ...c, params: { ...params, [key]: next } } as unknown as Component);
+}
+
+/**
+ * Sets a dimension and keeps the stand together: an L grows along its arms
+ * while its corner stays put, and a thicker plate lifts what stands on it.
+ */
+export function setDimension(components: Component[], ids: string[], key: string, value: ParamValue): Component[] {
+  let list = components;
+  for (const id of ids) {
+    const c = list.find((x) => x.id === id);
+    if (!c) continue;
+    const next = withParam(c, key, value);
+    if (next === c) continue;
+    if (!isPlatform(c) || !isPlatform(next)) {
+      list = list.map((x) => (x.id === id ? next : x));
+      continue;
+    }
+    let { position } = next;
+    if (c.params.shape === 'l' && (key === 'width' || key === 'depth')) {
+      const [sx, sy] = cornerSigns(c.params.notchCorner);
+      const dx = key === 'width' ? (sx * (next.params.width - c.params.width)) / 2 : 0;
+      const dy = key === 'depth' ? (sy * (next.params.depth - c.params.depth)) / 2 : 0;
+      const [x, y] = onPlatform(c, dx, dy);
+      position = [round(x, 4), round(y, 4), c.position[2]];
+    }
+    const lift = next.params.thickness - c.params.thickness;
+    const top = topOf(c);
+    list = list.map((x): Component => {
+      if (x.id === id) return { ...next, position };
+      return lift !== 0 && x.position[2] >= top - 1 ? { ...x, position: add(x.position, [0, 0, lift]) } : x;
+    });
+  }
+  return list;
 }
 
 /** Changes a dimension while the face opposite the handle stays in place. */

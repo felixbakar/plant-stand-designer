@@ -27,7 +27,12 @@ export function sanitiseParam(field: Field, value: unknown, fallback: ParamValue
 
 export function sanitiseParams(type: ComponentType, raw: unknown): Record<string, ParamValue> {
   const def = DEFINITIONS[type];
-  const source = isObject(raw) ? raw : {};
+  const source: Loose = isObject(raw) ? { ...raw } : {};
+  if (type === 'platform' && source.sideArm === undefined && typeof source.notchWidth === 'number' && typeof source.notchDepth === 'number') {
+    // Versions 1.3 and 1.4 stored the opening instead of the arms.
+    source.sideArm = finite(source.width, 0) - source.notchWidth;
+    source.backArm = finite(source.depth, 0) - source.notchDepth;
+  }
   const out: Record<string, ParamValue> = { ...(def.defaults as unknown as Record<string, ParamValue>) };
   for (const f of def.fields) out[f.key] = sanitiseParam(f, source[f.key], out[f.key]);
   return out;

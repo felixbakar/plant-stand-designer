@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import type { Component, JointChoice, ParamValue, Project } from '../core/types';
-import { withParam } from '../model/operations';
+import { setDimension } from '../model/operations';
 import { projectFromTemplate } from '../model/templates';
 
 const HISTORY = 200;
@@ -134,7 +134,7 @@ export const useProject = create<ProjectState>()((set, get) => {
         return { selection: [...next] };
       }),
 
-    setParam: (ids, key, value) => get().patchComponents(ids, (c) => withParam(c, key, value), `param:${key}:${ids.join()}`),
+    setParam: (ids, key, value) => get().change((p) => ({ components: setDimension(p.components, ids, key, value) }), { tag: `param:${key}:${ids.join()}` }),
 
     patchComponents: (ids, patch, tag) => {
       const chosen = new Set(ids);

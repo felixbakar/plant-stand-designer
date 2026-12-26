@@ -2,7 +2,7 @@ import { LineBasicMaterial, LineSegments, BufferGeometry, BufferAttribute, Rayca
 import { boxCenter, mergeBoxes, poseMatrix, transformPoint, type Box3, type Vec3 } from '../core/math';
 import type { Component } from '../core/types';
 import { definitionOf } from '../library/definitions';
-import { setLevelGap, withParam } from '../model/operations';
+import { setLevelGap } from '../model/operations';
 import { currentGuide, partNumbers } from '../state/guide';
 import { useDerived } from '../state/derived';
 import { selectedComponents, useProject } from '../state/project';
@@ -207,7 +207,7 @@ export class Viewport {
     if (ui.measuring || pulled) this.gizmo.clear();
     else this.gizmo.show(ui.gizmo, centre, chosen, window.matchMedia('(pointer: coarse)').matches);
     const labels = this.dimensions.build(project.components, pulled || chosen.length !== 1 ? [] : chosen, ui.measuring && !pulled, this.measured, {
-      setParam: (id, key, value) => useProject.getState().patchComponents([id], (c) => withParam(c, key, value)),
+      setParam: (id, key, value) => useProject.getState().setParam([id], key, value),
       setGap: (index, value) => useProject.getState().change((p) => ({ components: setLevelGap(p.components, index, value) })),
     }, Math.min(90, Math.max(8, this.pixels(ui.gizmo === 'size' ? 58 : 34, this.stage.controls.target))));
     this.labels.set(labels);

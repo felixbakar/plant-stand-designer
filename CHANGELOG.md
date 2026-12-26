@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.5.0
+
+- L-shapes are described by the width of their arms, so making one longer no
+  longer makes it wider. The closed corner stays where it is.
+- The clear width between the rims can be typed in the inspector or in the 3D
+  view, and so can the height including the rim.
+- Each arm of an L is divided on its own, which gives fewer pieces.
+- A thicker plate lifts what stands on it.
+
 ## 1.4.0
 
 - Large plates are divided into fewer pieces. A 480 mm L-shaped tray now takes

@@ -16,7 +16,7 @@ export const CATALOG: CatalogItem[] = [
   { id: 'platform-small', type: 'platform', category: 'platforms', label: 'Liten plattform', description: '160 × 160 mm', params: { width: 160, depth: 160, ribSpacing: 40, load: 2 } },
   { id: 'platform-wide', type: 'platform', category: 'platforms', label: 'Avlång plattform', description: '360 × 200 mm, delas för utskrift', params: { width: 360, depth: 200, load: 7 } },
   { id: 'platform-base', type: 'platform', category: 'platforms', label: 'Bottenplatta med droppkant', description: 'Samlar upp vatten, plats för stolpar', params: { drainage: 'none', ribbed: false, thickness: 12, lip: 16, rails: 4 } },
-  { id: 'platform-base-l', type: 'platform', category: 'platforms', label: 'L-botten med droppkant', description: '480 × 480 mm, delas för utskrift', params: { shape: 'l', width: 480, depth: 480, notchWidth: 240, notchDepth: 240, drainage: 'none', ribbed: false, thickness: 12, lip: 16, rails: 4, load: 15 } },
+  { id: 'platform-base-l', type: 'platform', category: 'platforms', label: 'L-botten med droppkant', description: '480 × 480 mm, delas för utskrift', params: { shape: 'l', width: 480, depth: 480, sideArm: 240, backArm: 240, drainage: 'none', ribbed: false, thickness: 12, lip: 16, rails: 4, load: 15 } },
 
   { id: 'post', type: 'post', category: 'posts', label: 'Stolpe', description: '30 × 30 mm' },
   { id: 'post-slim', type: 'post', category: 'posts', label: 'Smal stolpe', description: '22 × 22 mm, lätta växter', params: { width: 22, depth: 22 } },

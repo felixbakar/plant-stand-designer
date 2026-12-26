@@ -1,7 +1,8 @@
 import { BufferAttribute, BufferGeometry, LineBasicMaterial, LineSegments } from 'three';
 import { add, boxCenter, mergeBoxes, poseMatrix, round, scale, transformBox, transformPoint, type Box3, type Mat4, type Vec3 } from '../core/math';
-import type { Component } from '../core/types';
+import type { Component, ComponentOf } from '../core/types';
 import { definitionOf } from '../library/definitions';
+import { cornerSigns, lipWidth, notchRect } from '../library/plateShape';
 import { levelsOf } from '../model/operations';
 import type { LabelSpec } from './labels';
 
@@ -86,6 +87,7 @@ export class Dimensions {
   }
 
   private component(c: Component, edits: DimensionEdits): void {
+    if (c.type === 'platform' && !c.locked) this.arms(c, edits);
     const def = definitionOf(c.type);
     const b = def.bounds(c.params as never);
     const handles = def.handles(c.params as never);
@@ -94,9 +96,38 @@ export class Dimensions {
       const h = handles.find((x) => Math.abs(x.dir[axis]) > 0.9);
       const field = h && def.fields.find((f) => f.key === h.param);
       if (!h || !field || c.locked) return { tone: 'muted' };
+      if (c.type === 'platform' && axis === 2 && c.params.lip > 0) {
+        const { thickness, lip } = c.params;
+        return { text: text(thickness + lip), edit: { value: thickness + lip, label: 'Höjd med kant', commit: (v) => edits.setParam(c.id, 'lip', v - thickness) } };
+      }
       const value = params[h.param];
       return { text: text(value), edit: { value, label: field.label, commit: (v) => edits.setParam(c.id, h.param, v) } };
     });
+  }
+
+  /** Clear width of both arms of an L-shape, between the rims when it has one. */
+  private arms(c: ComponentOf<'platform'>, edits: DimensionEdits): void {
+    const p = c.params;
+    const notch = notchRect(p);
+    if (!notch) return;
+    const m = poseMatrix(c.position, c.rotation);
+    const [sx, sy] = cornerSigns(p.notchCorner);
+    const rim = lipWidth(p);
+    const z = p.thickness + p.lip;
+    const at = (x: number, y: number): Vec3 => transformPoint(m, [x, y, z]);
+    const edit = (key: 'sideArm' | 'backArm'): Omit<LabelSpec, 'at'> => {
+      const value = p[key] - 2 * rim;
+      return { id: `arm:${c.id}:${key}`, text: text(value), edit: { value, label: rim > 0 ? 'Innermått mellan kanterna' : 'Armbredd', commit: (v) => edits.setParam(c.id, key, v + 2 * rim) } };
+    };
+    // Drawn across each arm, close to its free end.
+    const y = (sy * p.depth) / 2 - sy * (rim + 30);
+    const x0 = sx > 0 ? -p.width / 2 + rim : notch[1] + rim;
+    const x1 = sx > 0 ? notch[0] - rim : p.width / 2 - rim;
+    this.dimension(at(x0, y), at(x1, y), [0, 0, 10], edit('sideArm'));
+    const x = (sx * p.width) / 2 - sx * (rim + 30);
+    const y0 = sy > 0 ? -p.depth / 2 + rim : notch[3] + rim;
+    const y1 = sy > 0 ? notch[2] - rim : p.depth / 2 - rim;
+    this.dimension(at(x, y0), at(x, y1), [0, 0, 10], edit('backArm'));
   }
 
   private overall(components: Component[]): void {

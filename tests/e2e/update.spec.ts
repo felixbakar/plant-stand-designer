@@ -41,7 +41,14 @@ test('the L-shaped tray replaces three bottom plates', async ({ page }) => {
   await page.locator('.tile', { hasText: 'L-botten' }).click();
   await ready(page);
   await expect(page.locator('.toast')).toContainText('utbytta mot en');
-  expect((await component(page, 'L-botten med droppkant 1')).params).toMatchObject({ shape: 'l', width: 480, notchWidth: 240 });
+  expect((await component(page, 'L-botten med droppkant 1')).params).toMatchObject({ shape: 'l', width: 480, sideArm: 240 });
   await expect(page.locator('.status')).toContainText('Inga problem');
+  // Longer arms keep their width; the clear width has its own field and label.
+  await setNumber(page, 'Bredd', '700');
+  await setNumber(page, 'Djup', '800');
+  await setNumber(page, 'Innermått mellan kanterna', '400');
+  await ready(page);
+  expect((await component(page, 'L-botten med droppkant 1')).params).toMatchObject({ width: 700, depth: 800, sideArm: 406.4, backArm: 406.4 });
+  await expect(page.getByRole('button', { name: /^Innermått mellan kanterna, 400/ })).toHaveCount(2);
   expect(errors).toEqual([]);
 });

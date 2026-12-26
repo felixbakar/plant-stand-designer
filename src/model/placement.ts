@@ -139,13 +139,13 @@ function spanL(floor: Platform[]): { position: Vec3; params: Partial<Platform['p
     const notchWidth = Math.min(...alongX.map((b) => (sx > 0 ? x1 - b.x1 : b.x0 - x0)));
     const notchDepth = Math.min(...alongY.map((b) => (sy > 0 ? y1 - b.y1 : b.y0 - y0)));
     if (notchWidth > 30 && notchDepth > 30) {
-      return { position: centre, params: { width: x1 - x0, depth: y1 - y0, notchWidth, notchDepth, notchCorner: corner } };
+      return { position: centre, params: { width: x1 - x0, depth: y1 - y0, sideArm: x1 - x0 - notchWidth, backArm: y1 - y0 - notchDepth, notchCorner: corner } };
     }
   }
-  if (floor.length > 1) return { position: centre, params: { width: x1 - x0, depth: y1 - y0, notchWidth: (x1 - x0) / 2, notchDepth: (y1 - y0) / 2, notchCorner: 'fr' } };
+  if (floor.length > 1) return { position: centre, params: { width: x1 - x0, depth: y1 - y0, sideArm: (x1 - x0) / 2, backArm: (y1 - y0) / 2, notchCorner: 'fr' } };
   const w = x1 - x0;
   const d = y1 - y0;
-  return { position: [x0 + w, y1 - d, z], params: { width: 2 * w, depth: 2 * d, notchWidth: w, notchDepth: d, notchCorner: 'fr' } };
+  return { position: [x0 + w, y1 - d, z], params: { width: 2 * w, depth: 2 * d, sideArm: w, backArm: d, notchCorner: 'fr' } };
 }
 
 /** Corners, then edge middles, then the centre. */

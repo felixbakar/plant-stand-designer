@@ -42,7 +42,10 @@ export class Labels {
         this.root.append(l.el);
       }
       l.spec = spec;
-      if (this.editing !== spec.id && l.el.textContent !== spec.text) l.el.textContent = spec.text;
+      if (this.editing !== spec.id && l.el.textContent !== spec.text) {
+        l.el.textContent = spec.text;
+        this.describe(l.el, spec);
+      }
     }
   }
 
@@ -52,10 +55,14 @@ export class Labels {
     el.textContent = spec.text;
     if (spec.edit) {
       (el as HTMLButtonElement).type = 'button';
-      el.setAttribute('aria-label', `${spec.edit.label}, ${spec.text}. Tryck för att ändra.`);
+      this.describe(el, spec);
       el.addEventListener('click', () => this.startEdit(spec.id));
     }
     return el;
+  }
+
+  private describe(el: HTMLElement, spec: LabelSpec): void {
+    if (spec.edit) el.setAttribute('aria-label', `${spec.edit.label}, ${spec.text}. Tryck för att ändra.`);
   }
 
   private startEdit(id: string): void {
