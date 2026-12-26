@@ -1,7 +1,8 @@
 import { BoxGeometry, EdgesGeometry, Group, LineSegments, Mesh, type MeshStandardMaterial, type Raycaster } from 'three';
-import { boxCenter, boxSize, mergeBoxes, poseMatrix, transformBox, type Box3, type Vec3 } from '../core/math';
+import { boxCenter, boxSize, mergeBoxes, poseMatrix, type Box3, type Vec3 } from '../core/math';
 import type { Component, Project } from '../core/types';
 import type { ConnectorPart } from '../connections/types';
+import { componentBounds } from '../library/bounds';
 import { definitionOf } from '../library/definitions';
 import type { BuiltPart } from '../geometry/build';
 import type { MaterialSet } from './materials';
@@ -15,8 +16,6 @@ interface View {
   material: MeshStandardMaterial;
 }
 
-export const componentBounds = (c: Component): Box3 =>
-  transformBox(poseMatrix(c.position, c.rotation), definitionOf(c.type).bounds(c.params as never));
 
 /** Scene objects for all components and connectors, kept in step with the project. */
 export class ModelView {

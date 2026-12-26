@@ -5,7 +5,7 @@ import type { Assembly } from '../connections/types';
 import { movePlateLinked, resizeBy } from '../model/operations';
 import { sameStorey } from './alignment';
 import { axisVector, type Grip } from './gizmo';
-import { componentBounds } from './model';
+import { componentBounds } from '../library/bounds';
 import { snapMove, type Guide } from './snapping';
 
 export interface DragSettings {

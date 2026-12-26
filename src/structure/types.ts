@@ -7,6 +7,7 @@ export type Fix =
   | { type: 'corner-posts'; platform: string }
   | { type: 'centre-post'; platform: string }
   | { type: 'wall-brackets' }
+  | { type: 'straighten' }
   | { type: 'thicken'; platform: string; thickness: number }
   | { type: 'side-beams'; axis: 'x' | 'y' }
   | { type: 'resize-post'; post: string; width: number }

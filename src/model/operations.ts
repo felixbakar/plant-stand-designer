@@ -9,6 +9,7 @@ import { cornerSigns } from '../library/plateShape';
 import { createComponent, nextName, numbered } from './factory';
 import { beamBetween, centrePost, cornerPosts, highBeamZ, onPlatform, topOf } from './generators';
 import { sanitiseParam } from './migrate';
+import { straightenPosts } from './straighten';
 
 type Platform = ComponentOf<'platform'>;
 type Post = ComponentOf<'post'>;
@@ -340,6 +341,10 @@ export function applyFix(project: Project, fix: Fix): FixResult {
       return from(addSideBeams(list, fix.axis));
     case 'wall-brackets':
       return from(addWallBrackets(list));
+    case 'straighten': {
+      const s = straightenPosts(list);
+      return { project: { components: s.components }, select: s.moved };
+    }
     case 'thicken':
       return thicken(list, fix.platform, fix.thickness);
     case 'resize-post':

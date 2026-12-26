@@ -86,3 +86,25 @@ test('a crooked post is shown and straightened with one tap', async ({ page }) =
   expect((await component(page, 'Stolpe 2')).position).toEqual([101, -101, 18]);
   await expect(page.locator('.dim-good').first()).toContainText('i linje');
 });
+
+test('the check straightens all crooked posts and labels stay apart', async ({ page }) => {
+  await openApp(page);
+  await page.evaluate(() => {
+    const s = window.__stand!.project.getState();
+    const post = s.project.components.find((c) => c.name === 'Stolpe 2')!;
+    s.patchComponents([post.id], (c) => ({ ...c, position: [c.position[0] + 4, c.position[1] + 7, c.position[2]] }));
+    s.select([post.id]);
+  });
+  await ready(page);
+  await page.waitForTimeout(300);
+  const boxes = await page.locator('.dim-label:visible').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON() as DOMRect));
+  expect(boxes.length).toBeGreaterThan(3);
+  for (const [i, a] of boxes.entries()) {
+    for (const b of boxes.slice(i + 1)) expect(a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom).toBe(false);
+  }
+  await page.getByRole('button', { name: 'Kontroll' }).tap();
+  await page.getByRole('button', { name: /^Räta upp stolp/ }).tap();
+  await ready(page);
+  expect((await component(page, 'Stolpe 2')).position).toEqual([101, -101, 18]);
+  await expect(page.getByRole('button', { name: /^Räta upp stolp/ })).toHaveCount(0);
+});

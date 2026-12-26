@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.0
+
+- The check finds posts that stand a few millimetres out of line and straightens
+  all of them with one tap. Stacked posts, beams and accessories follow.
+- Labels in the 3D view no longer cover each other.
+
 ## 1.6.0
 
 - Guide lines for posts: a green line and the distance to posts in line, and the

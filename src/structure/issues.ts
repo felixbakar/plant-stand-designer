@@ -3,6 +3,7 @@ import type { Component, ComponentOf, Project } from '../core/types';
 import type { Assembly } from '../connections/types';
 import { definitionOf } from '../library/definitions';
 import { plateRects } from '../library/plateShape';
+import { straightenPosts } from '../model/straighten';
 import { engagement } from '../connections/builder';
 import type { LoadPath } from './loadPath';
 import { MATERIALS } from './materials';
@@ -28,6 +29,7 @@ export function findIssues(project: Project, assembly: Assembly, path: LoadPath,
   trayIssues(project, push);
   halfHeldBeams(project.components, assembly, push);
   overlapIssues(project.components, assembly, push);
+  crookedPosts(project.components, push);
 
   const rank: Record<Severity, number> = { error: 0, warning: 1, info: 2 };
   return issues.sort((x, y) => rank[x.severity] - rank[y.severity]);
@@ -198,6 +200,15 @@ function trayIssues(project: Project, push: Push): void {
     const fits = (w <= bx - 8 && d <= by - 8) || (w <= by - 8 && d <= bx - 8);
     if (!fits) push('info', 'tray-seams', [c.id], `Täta skarvarna i ${c.name}`, 'Den är större än skrivbädden och skrivs ut i delar. Limma ihop dem, stryk våtrumssilikon i skarvarna och provfyll med vatten innan den används.');
   }
+}
+
+/** Posts a few millimetres out of line, which is hard to see in the 3D view. */
+function crookedPosts(components: Component[], push: Push): void {
+  const { moved } = straightenPosts(components);
+  if (moved.length === 0) return;
+  const names = moved.map((id) => components.find((c) => c.id === id)!.name);
+  const one = moved.length === 1;
+  push('warning', 'crooked', moved, one ? `${names[0]} står lite snett` : `${moved.length} stolpar står lite snett`, `${one ? 'Den är' : 'De är'} några millimeter ur linje med de andra, så reglar och hyllplan passar sämre. ${one ? '' : `Det gäller ${names.join(', ')}. `}Reglar och tillbehör följer med när du rätar upp.`, { label: one ? 'Räta upp stolpen' : 'Räta upp stolparna', action: { type: 'straighten' } });
 }
 
 /** Beams that reach a post at one end only. */
