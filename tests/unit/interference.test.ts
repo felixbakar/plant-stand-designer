@@ -9,6 +9,7 @@ import { meshToSolid, toMesh } from '../../src/geometry/kernel/mesh';
 import { validateMesh } from '../../src/geometry/kernel/validate';
 import { assemblyRequests } from '../../src/geometry/requests';
 import { catalogItem } from '../../src/library/catalog';
+import { addBearer } from '../../src/model/bearer';
 import { createComponent, createProject, fromCatalog } from '../../src/model/factory';
 import { projectFromTemplate } from '../../src/model/templates';
 
@@ -125,6 +126,23 @@ test('beams under a plate, a post through a plate and a spacer', () => {
     p.defaultJoint = joint;
     const kinds = buildAssembly(p).connections.map((c) => c.connection.kind).sort();
     assert.deepEqual(kinds, ['beam-platform', 'post-platform', 'splice', 'through']);
+    assert.deepEqual(clashes(p), [], joint.style);
+  }
+});
+
+test('a bearer lies in its groove and on the cross beams without overlap', () => {
+  for (const joint of joints) {
+    const p = createProject('b', [
+      createComponent('platform', { name: 'base', params: { width: 200, depth: 700 } }) as Component,
+      createComponent('platform', { name: 'shelf', position: [0, 0, 341], params: { width: 200, depth: 700, thickness: 22 } }) as Component,
+      ...[[-81, -331], [81, -331], [81, 331], [-81, 331]].map(([x, y]) => createComponent('post', { name: 'post', position: [x, y, 18], params: { length: 323 } }) as Component),
+    ]);
+    p.defaultJoint = joint;
+    const g = addBearer(p.components, p.components[1].id);
+    assert.equal(g.added.length, 1);
+    p.components = g.components;
+    const kinds = buildAssembly(p).connections.map((c) => c.connection.kind).filter((k) => k === 'cross' || k === 'beam-platform').sort();
+    assert.deepEqual(kinds, ['beam-platform', 'cross', 'cross']);
     assert.deepEqual(clashes(p), [], joint.style);
   }
 });

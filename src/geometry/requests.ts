@@ -1,7 +1,8 @@
-import { frame, invertRigid, round, type Mat4 } from '../core/math';
+import { frame, invertRigid, multiply, poseMatrix, round, type Mat4 } from '../core/math';
 import type { Component, FeatureSet, Project } from '../core/types';
 import type { Assembly, ConnectorPart } from '../connections/types';
 import { clearance } from '../connections/fits';
+import { seamLines } from './split';
 import type { AnyRequest, ConnectorRequest, PartRequest } from './parts/types';
 
 const EMPTY: FeatureSet = { features: [], seats: [] };
@@ -26,7 +27,7 @@ export interface KeyedRequest {
 const keyed = (request: AnyRequest): KeyedRequest => ({ key: JSON.stringify(request), request });
 
 export function componentRequest(
-  c: Component, features: FeatureSet | undefined, project: Pick<Project, 'printer' | 'defaultJoint'>,
+  c: Component, features: FeatureSet | undefined, project: Pick<Project, 'printer' | 'defaultJoint'>, avoid?: number[],
 ): KeyedRequest {
   const f = features ?? EMPTY;
   const { printer } = project;
@@ -40,6 +41,7 @@ export function componentRequest(
       seats: f.seats,
       clearance: clearance(project.defaultJoint.mount, printer),
       holeCompensation: printer.holeCompensation,
+      avoid: avoid && avoid.length > 0 ? avoid : undefined,
       bed: printer.autoSplit ? printer.bed : null,
     }) as PartRequest,
   );
@@ -50,9 +52,30 @@ export function connectorRequest(p: ConnectorPart): KeyedRequest {
   return keyed(tidy<ConnectorRequest>({ kind: 'connector', features: p.features, print }));
 }
 
+/** Where the seams of a plate cross the beams under it, along each beam. */
+function seamsAcross(project: Project, assembly: Assembly): Map<string, number[]> {
+  const out = new Map<string, number[]>();
+  if (!project.printer.autoSplit) return out;
+  for (const { connection: c } of assembly.connections) {
+    if (c.kind !== 'beam-platform') continue;
+    const plate = project.components.find((x) => x.id === c.platform);
+    const beam = project.components.find((x) => x.id === c.beam);
+    if (plate?.type !== 'platform' || !beam) continue;
+    const m = multiply(invertRigid(poseMatrix(plate.position, plate.rotation)), poseMatrix(beam.position, beam.rotation));
+    const list = out.get(c.beam) ?? [];
+    for (const { axis, at } of seamLines(plate.params, assembly.features.get(plate.id)?.seats ?? [], project.printer.bed)) {
+      const slope = m[axis * 4];
+      if (Math.abs(slope) > 0.5) list.push((at - m[axis * 4 + 3]) / slope);
+    }
+    out.set(c.beam, list);
+  }
+  return out;
+}
+
 export function assemblyRequests(project: Project, assembly: Assembly): Map<string, KeyedRequest> {
   const out = new Map<string, KeyedRequest>();
-  for (const c of project.components) out.set(c.id, componentRequest(c, assembly.features.get(c.id), project));
+  const avoid = seamsAcross(project, assembly);
+  for (const c of project.components) out.set(c.id, componentRequest(c, assembly.features.get(c.id), project, avoid.get(c.id)));
   for (const p of assembly.connectors) out.set(p.id, connectorRequest(p));
   return out;
 }

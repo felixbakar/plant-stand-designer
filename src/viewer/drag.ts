@@ -7,6 +7,7 @@ import { insidePlates, isStanding } from '../model/insidePlate';
 import { sameStorey } from './alignment';
 import { axisVector, type Grip } from './gizmo';
 import { componentBounds } from '../library/bounds';
+import { grooveDepth } from '../library/groove';
 import { snapMove, type Guide } from './snapping';
 
 export interface DragSettings {
@@ -59,6 +60,15 @@ export class Drag {
     this.box = mergeBoxes(this.moving.map(componentBounds));
     this.others = components.filter((c) => !ids.has(c.id) && !c.hidden).map(componentBounds);
     const first = this.moving[0];
+    // A beam that is pushed up into a plate stops at the depth of a normal groove.
+    if (first?.type === 'beam' && this.moving.length === 1) {
+      for (const c of components) {
+        if (c.type !== 'platform' || c.hidden) continue;
+        const b = componentBounds(c);
+        const z = b.min[2] + grooveDepth(c.params);
+        this.others.push({ min: [b.min[0], b.min[1], z], max: [b.max[0], b.max[1], z] });
+      }
+    }
     this.inLine = first && this.moving.every((c) => c.type === 'post') ? sameStorey(components, first).filter((p) => !ids.has(p.id)).map(componentBounds) : [];
     this.centre = boxCenter(this.box);
     const g = this.grip;

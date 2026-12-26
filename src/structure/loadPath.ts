@@ -53,6 +53,7 @@ export function traceLoads(components: Component[], assembly: Assembly, weight: 
 
   // Brackets, braces and feet carry load when they join a plate to a support.
   const flanges = new Map<string, ResolvedConnection[]>();
+  const resting: { plate: string; beam: string; ends: Point[] }[] = [];
   for (const r of assembly.connections) {
     const c = r.connection;
     switch (c.kind) {
@@ -74,6 +75,7 @@ export function traceLoads(components: Component[], assembly: Assembly, weight: 
         const beam = byId.get(c.bar.id)!;
         // An upright bar that ends on a beam's side stands on that beam.
         if (beam.type === 'beam' || lowerZ(c.bar.id) >= lowerZ(c.host)) link(c.bar.id, c.host, origin(c.frame));
+        else link(c.host, c.bar.id, origin(c.frame));
         break;
       }
       case 'socket': {
@@ -86,13 +88,17 @@ export function traceLoads(components: Component[], assembly: Assembly, weight: 
         const first = transformPoint(c.frame, [c.points[0], 0, 0]);
         const last = transformPoint(c.frame, [c.points[c.points.length - 1], 0, 0]);
         const into = c.frame[10] > 0;
+        if (into) resting.push({ plate: c.platform, beam: c.beam, ends: [first, last].map((p) => ({ x: p[0], y: p[1] })) });
+        if (into) break;
         for (const p of c.points.length > 1 ? [first, last] : [first]) {
           const at = { x: p[0], y: p[1] };
-          if (into) link(c.platform, c.beam, at);
-          else link(c.beam, c.platform, at);
+          link(c.beam, c.platform, at);
         }
         break;
       }
+      case 'cross':
+        link(c.upper, c.lower, origin(c.frame));
+        break;
       case 'flange': {
         const list = flanges.get(c.owner);
         if (list) list.push(r);
@@ -102,6 +108,11 @@ export function traceLoads(components: Component[], assembly: Assembly, weight: 
       case 'edge':
         break;
     }
+  }
+  // A plate feels a beam where the beam itself is held up.
+  for (const { plate, beam, ends } of resting) {
+    const held = links.get(beam)!.map((l) => l.at);
+    for (const at of held.length >= 2 ? held : ends) link(plate, beam, at);
   }
   for (const [owner, list] of flanges) {
     const o = byId.get(owner)!;

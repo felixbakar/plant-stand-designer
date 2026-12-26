@@ -3,6 +3,7 @@ import type { Component, ComponentOf, Project } from '../core/types';
 import type { Assembly } from '../connections/types';
 import { definitionOf } from '../library/definitions';
 import { plateCentre, plateOutline } from '../library/plateShape';
+import { bearersOf, type Bearer } from './bearers';
 import { findIssues } from './issues';
 import { traceLoads, type LoadPath } from './loadPath';
 import { allowableStress, creepFactor, MATERIALS } from './materials';
@@ -15,6 +16,7 @@ export const ASSUMPTIONS = [
   'Överslag för jämförelse, inte ett hållfasthetsintyg. Provbelasta alltid med sandsäckar innan du ställer dit växter.',
   'Plattorna räknas som stela och jämnt belastade, stolparna som raka pelare med fri topp.',
   'Materialvärdena är typiska för välskrivna delar i torrt filament. Dålig lagervidhäftning kan halvera dem.',
+  'Limmade skarvar räknas som hela. De är svagare än så, därför ska en skarv mitt i ett spann ha en bärregel eller stolpe under sig.',
   'Kvarstående last i flera år räknas in med krypning. Säkerhetsfaktor 2 ingår.',
   'Skruvars grepp i plast, stötar, barn och husdjur räknas inte med.',
 ];
@@ -39,9 +41,11 @@ export function analyse(project: Project, assembly: Assembly, weights?: Map<stri
   const t = environment.temperature;
   const materialOf = (c: Component): (typeof MATERIALS)[keyof typeof MATERIALS] => MATERIALS[c.material ?? project.material];
 
+  /** Bending moment that beams take over from the plates they run along. */
+  const shared = new Map<string, number>();
   const platforms = components
     .filter((c): c is ComponentOf<'platform'> => c.type === 'platform')
-    .map((c) => checkPlatform(c, path, materialOf(c), t, environment.years));
+    .map((c) => checkPlatform(c, path, materialOf(c), t, environment.years, bearersOf(c, project, assembly), shared));
 
   const posts: BarCheck[] = [];
   const beams: BarCheck[] = [];
@@ -72,8 +76,9 @@ export function analyse(project: Project, assembly: Assembly, weights?: Map<stri
         }
         moment = Math.max(moment, sum);
       }
+      moment += shared.get(c.id) ?? 0;
       const stress = (moment * s.edge) / s.inertia;
-      beams.push({ id: c.id, force, stress, utilisation: stress / allow, carries: loads.length > 1 && loads.slice(1).some((l) => l.force > 0.05) });
+      beams.push({ id: c.id, force, stress, utilisation: stress / allow, carries: shared.has(c.id) || loads.length > 1 && loads.slice(1).some((l) => l.force > 0.05) });
     }
   }
 
@@ -94,6 +99,7 @@ export function analyse(project: Project, assembly: Assembly, weights?: Map<stri
 
 function checkPlatform(
   c: ComponentOf<'platform'>, path: LoadPath, m: (typeof MATERIALS)[keyof typeof MATERIALS], temp: number, years: number,
+  bearers: Bearer[], shared: Map<string, number>,
 ): PlatformCheck {
   const entry = path.plates.get(c.id) ?? { supports: [], forces: [], total: 0 };
   const onGround = path.onGround.has(c.id);
@@ -112,8 +118,12 @@ function checkPlatform(
       const s = plateSection(p, along);
       const w = load / size;
       const moment = Math.max((w * span * span) / 8, (w * over * over) / 2);
-      stress = Math.max(stress, (moment * s.edge) / s.inertia);
-      deflection += Math.max((5 * w * span ** 4) / (384 * m.modulus * s.inertia), (w * over ** 4) / (8 * m.modulus * s.inertia));
+      // Plate and bearers bend together and share the load by their stiffness.
+      const helping = bearers.filter((b) => b.along === along && b.length > span * 0.7);
+      const inertia = s.inertia + helping.reduce((sum, b) => sum + b.inertia, 0);
+      for (const b of helping) shared.set(b.id, (shared.get(b.id) ?? 0) + (moment * b.inertia) / inertia);
+      stress = Math.max(stress, (moment * s.edge) / inertia);
+      deflection += Math.max((5 * w * span ** 4) / (384 * m.modulus * inertia), (w * over ** 4) / (8 * m.modulus * inertia));
     }
   }
   return {

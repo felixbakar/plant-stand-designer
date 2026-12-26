@@ -177,6 +177,7 @@ export type ConnectionKind =
   | 'socket'
   /** Beam lying against a platform. */
   | 'beam-platform'
+  | 'cross'
   /** Two platforms side by side. */
   | 'edge'
   /** Screwed flange (bracket, clip, foot...) against a face. */

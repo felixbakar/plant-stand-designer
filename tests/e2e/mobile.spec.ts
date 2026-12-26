@@ -123,3 +123,25 @@ test('an L-shaped shelf is added on top of the L-shaped base', async ({ page }) 
   await ready(page);
   expect((await component(page, 'L-formad plattform 1')).params).toMatchObject({ shape: 'l', width: 480, sideArm: 240, lip: 0 });
 });
+
+test('a shelf in pieces gets a bearer in a groove from the check', async ({ page }) => {
+  await openApp(page);
+  await page.evaluate(() => {
+    const s = window.__stand!.project.getState();
+    const parts = s.project.components;
+    const plates = parts.filter((c) => c.type === 'platform').slice(0, 2);
+    const posts = parts.filter((c) => c.type === 'post').slice(0, 4);
+    s.change({
+      components: [
+        ...plates.map((c) => ({ ...c, params: { ...c.params, depth: 600 } }) as typeof c),
+        ...posts.map((c) => ({ ...c, position: [c.position[0], Math.sign(c.position[1]) * 281, c.position[2]] }) as typeof c),
+      ],
+    });
+  });
+  await ready(page);
+  await page.getByRole('button', { name: 'Kontroll' }).tap();
+  await page.getByRole('button', { name: 'Lägg till bärregel' }).tap();
+  await ready(page);
+  expect((await component(page, 'Bärregel 1')).params).toMatchObject({ width: 24 });
+  await expect(page.getByRole('button', { name: 'Lägg till bärregel' })).toHaveCount(0);
+});

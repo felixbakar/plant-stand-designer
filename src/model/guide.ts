@@ -122,6 +122,7 @@ function textOf(own: Component[], joints: ResolvedConnection[], tenons: number, 
       if (tenons > 0) out.push(`Tryck ner ${count(under.length, 'lös tapp', 'lösa tappar')} i plattans hål.`);
       if (screwed(under)) out.push('Dra fast dem med skruv underifrån.');
     }
+    if (has('beam-platform').some((r) => r.connection.kind === 'beam-platform' && r.connection.sunk > 0)) out.push('Passa in spåret i plattan över bärregeln och skruva uppifrån.');
     const stacked = has('stack');
     if (stacked.length > 0) {
       out.push('Lägg plattan på stolparna så att hålen möter varandra.');
@@ -149,6 +150,7 @@ function textOf(own: Component[], joints: ResolvedConnection[], tenons: number, 
     }
     if (posts.length > 0 && screwedPosts) out.push('Skruva i tvärskruvarna genom stolparna, så att tapparna sitter fast.');
     if (screwed(has('tee'))) out.push('Skruva reglarna genom stolparna.');
+    if (has('cross').length > 0) out.push(screwed(has('cross')) ? 'Lägg bärregeln på de korta reglarna och skruva underifrån.' : 'Lägg bärregeln på de korta reglarnas tappar.');
     if (screwed(has('socket'))) out.push('Skruva fast delarna i kopplingarna.');
     if (has('through').length > 0) out.push('Sätt i den bärande sprinten under plattan innan du belastar den.');
   }

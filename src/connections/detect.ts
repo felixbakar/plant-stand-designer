@@ -6,6 +6,7 @@ import type { Component, PlatformParams } from '../core/types';
 import { definitionOf } from '../library/definitions';
 import type { BarEnd, Flange, Socket } from '../library/types';
 import { spread } from '../library/accessories';
+import { maxGroove } from '../library/groove';
 import { onPlate, sideRange } from '../library/plateShape';
 import type { Connection, EndRef } from './types';
 
@@ -94,6 +95,7 @@ export function detectConnections(components: Component[]): Connection[] {
   detectTees(placed, ends, out, used, endKey);
   detectThrough(placed, out);
   detectBeamPlatforms(placed, out);
+  detectCrossings(placed, out);
   detectEdges(placed, out);
   detectFlanges(placed, out);
   return out;
@@ -300,7 +302,9 @@ function detectBeamPlatforms(placed: Placed[], out: Connection[]): void {
       const under = faces.find((z) => Math.abs(z) <= CONTACT);
       const over = faces.find((z) => Math.abs(z - t) <= CONTACT);
       const other = faces[0] === (under ?? over) ? faces[1] : faces[0];
-      const side = under !== undefined && other < 0 ? 'bottom' : over !== undefined && other > t ? 'top' : null;
+      // Pushed up into the underside, the beam lies in a groove.
+      const sunk = Math.min(...faces) < 0 && Math.max(...faces) > CONTACT && Math.max(...faces) <= maxGroove(plate.c.params) + 0.01 ? Math.max(...faces) : 0;
+      const side = sunk > 0 || (under !== undefined && other < 0) ? 'bottom' : over !== undefined && other > t ? 'top' : null;
       if (!side) continue;
       // Walk along the beam and keep the stretch that has plate above it.
       const inset = bp.width / 2;
@@ -315,7 +319,7 @@ function detectBeamPlatforms(placed: Placed[], out: Connection[]): void {
       }
       if (to - from < 24) continue;
       const into: Vec3 = side === 'bottom' ? colOf(plate.m, 2) : (colOf(plate.m, 2).map((v) => -v) as Vec3);
-      const z = side === 'bottom' ? 0 : t;
+      const z = side === 'bottom' ? sunk : t;
       const start = transformPoint(local, [0, 0, 0]);
       out.push({
         key: `beam:${beam.c.id}:${plate.c.id}`,
@@ -326,8 +330,42 @@ function detectBeamPlatforms(placed: Placed[], out: Connection[]): void {
         platform: plate.c.id,
         beamHeight: bp.height,
         beamWidth: bp.width,
-        thickness: t,
+        thickness: t - sunk,
+        sunk,
+        beamLength: bp.length,
+        range: [from, to],
         points: spread(from + 14, to - 14, 110),
+      });
+    }
+  }
+}
+
+/** Beams that lie flat on top of each other at an angle. */
+function detectCrossings(placed: Placed[], out: Connection[]): void {
+  const beams = placed.flatMap((p) => (p.c.type === 'beam' && p.m[10] > PARALLEL ? [{ p, params: p.c.params }] : []));
+  for (const lower of beams) {
+    for (const upper of beams) {
+      if (lower === upper || Math.abs(upper.p.m[11] - lower.p.m[11] - lower.params.height) > CONTACT || !near(lower.p.bounds, upper.p.bounds)) continue;
+      const a = colOf(lower.p.m, 0);
+      const b = colOf(upper.p.m, 0);
+      const det = a[0] * b[1] - a[1] * b[0];
+      if (Math.abs(det) < 0.7) continue;
+      // Where the two centre lines cross, seen from above.
+      const dx = upper.p.m[3] - lower.p.m[3];
+      const dy = upper.p.m[7] - lower.p.m[7];
+      const s = (dx * b[1] - dy * b[0]) / det;
+      const t = (dx * a[1] - dy * a[0]) / det;
+      if (Math.abs(s) > lower.params.length / 2 - 8 || Math.abs(t) > upper.params.length / 2 - 8) continue;
+      out.push({
+        key: `cross:${lower.p.c.id}:${upper.p.c.id}`,
+        kind: 'cross',
+        members: [lower.p.c.id, upper.p.c.id],
+        frame: frame([lower.p.m[3] + a[0] * s, lower.p.m[7] + a[1] * s, lower.p.m[11] + lower.params.height], [0, 0, 1], a),
+        lower: lower.p.c.id,
+        upper: upper.p.c.id,
+        lowerHeight: lower.params.height,
+        upperHeight: upper.params.height,
+        width: Math.min(lower.params.width, upper.params.width),
       });
     }
   }

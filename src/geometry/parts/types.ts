@@ -12,6 +12,8 @@ export type PartRequest = {
     /** Clearance used by sliding parts inside the component. */
     clearance: number;
     holeCompensation: number;
+    /** Positions along a bar where it should not be divided, such as seams in the plate above. */
+    avoid?: number[];
     /** Usable print volume, or null when parts must not be divided. */
     bed: [number, number, number] | null;
   };

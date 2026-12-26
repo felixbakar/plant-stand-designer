@@ -65,7 +65,8 @@ function cutLines(range: [number, number], limit: number, dir: Dir, tail: number
   if (n === 1) return [];
   const extent = (size + (n - 1) * TAB.reach) / n;
   const step = extent - TAB.reach;
-  const blocked = seats.map((s): [number, number] => (axis === 0 ? [s[0], s[1]] : [s[2], s[3]]));
+  // A groove runs the whole way, so there is no way around it.
+  const blocked = seats.map((s): [number, number] => (axis === 0 ? [s[0], s[1]] : [s[2], s[3]])).filter(([a, b]) => b - a < 150);
   const start = dir > 0 ? range[0] : range[1];
   return Array.from({ length: n - 1 }, (_, i) => shiftClear(start + dir * step * (i + 1), blocked, Math.max(0, limit - extent) / 2)).sort((a, b) => a - b);
 }
@@ -161,6 +162,17 @@ export function planSplit(p: PlatformParams, seats: Seat[], bed: [number, number
       ...regions.flatMap((r) => [...r.cuts[0].flatMap((c) => around(c, axisRange(r.rect, 1))), ...r.cuts[1].flatMap((c) => around(c, axisRange(r.rect, 0)))]),
     ],
   };
+}
+
+/** The seams of a plate that is printed in pieces, in the plate's own space. */
+export function seamLines(p: PlatformParams, seats: Seat[], bed: [number, number, number]): { axis: 0 | 1; at: number; along: [number, number] }[] {
+  const plan = planSplit(p, seats, bed);
+  if (!plan) return [];
+  const side = plan.regions[1]?.rect;
+  return [
+    ...(plan.arms && side ? [{ axis: plan.arms.axis, at: plan.arms.at, along: axisRange(side, 0) }] : []),
+    ...plan.regions.flatMap((r) => [...r.cuts[0].map((c) => ({ axis: c.axis, at: c.at, along: axisRange(r.rect, 1) })), ...r.cuts[1].map((c) => ({ axis: c.axis, at: c.at, along: axisRange(r.rect, 0) }))]),
+  ];
 }
 
 function tabSolid(c: Cut, along: number, grow: number, z0: number, z1: number): Solid {

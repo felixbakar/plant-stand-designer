@@ -68,8 +68,22 @@ export interface BeamPlatformConnection extends Base<'beam-platform'> {
   beamHeight: number;
   beamWidth: number;
   thickness: number;
+  /** How far the beam lies in a groove in the plate, 0 when it only touches. */
+  sunk: number;
+  beamLength: number;
+  /** Stretch along the frame's X with plate against the beam. */
+  range: [number, number];
   /** Fastener positions along the frame's X. */
   points: number[];
+}
+/** Beam lying across another. Frame: origin on the contact face, +Z up, X along the lower beam. */
+export interface CrossConnection extends Base<'cross'> {
+  lower: string;
+  upper: string;
+  lowerHeight: number;
+  upperHeight: number;
+  /** Narrowest of the two beams. */
+  width: number;
 }
 /** Frame: origin mid-edge at the underside, X from a to b, Y along the edge. */
 export interface EdgeConnection extends Base<'edge'> {
@@ -97,6 +111,7 @@ export type Connection =
   | TeeConnection
   | SocketConnection
   | BeamPlatformConnection
+  | CrossConnection
   | EdgeConnection
   | FlangeConnection;
 
@@ -150,6 +165,7 @@ export const KIND_LABELS: Record<ConnectionKind, string> = {
   tee: 'Regel mot sida',
   socket: 'Instick i koppling',
   'beam-platform': 'Regel under platta',
+  cross: 'Regel på regel',
   edge: 'Platta mot platta',
   flange: 'Skruvat fäste',
 };

@@ -1,6 +1,7 @@
 import { useMemo, useState, type JSX } from 'react';
 import { CATALOG, CATEGORIES } from '../../library/catalog';
 import type { CatalogItem } from '../../library/types';
+import { addBearer } from '../../model/bearer';
 import { addBrackets, addCentrePost, addCornerPosts, addLevel, addSideBeams } from '../../model/operations';
 import { useDerived } from '../../state/derived';
 import { useProject } from '../../state/project';
@@ -28,6 +29,7 @@ function QuickBuild(): JSX.Element {
       <button type="button" onClick={run((c) => addSideBeams(c, 'both'))}>Reglar mellan alla stolpar</button>
       <button type="button" disabled={!target} onClick={run((c) => addCornerPosts(c, target))}>Hörnstolpar{name ? ` under ${name}` : ''}</button>
       <button type="button" disabled={!target} onClick={run((c) => addCentrePost(c, target))}>Mittstolpe{name ? ` under ${name}` : ''}</button>
+      <button type="button" disabled={!target} onClick={run((c) => addBearer(c, target))}>Bärregel i spår{name ? ` under ${name}` : ''}</button>
       <button type="button" disabled={!target} onClick={run((c) => addBrackets(c, useDerived.getState().assembly, target))}>Vinkelfästen{name ? ` under ${name}` : ''}</button>
     </div>
   );

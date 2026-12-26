@@ -4,7 +4,7 @@ import { definitionOf } from '../library/definitions';
 import { JointBuilder, mm, type JointEnv } from './builder';
 import { detectConnections } from './detect';
 import { clearance, resolveJoint } from './fits';
-import { buildBeamPlatform, buildSocket, buildTee } from './joints/beams';
+import { buildBeamPlatform, buildCross, buildSocket, buildTee } from './joints/beams';
 import { buildEdge, buildFlange } from './joints/plates';
 import { buildPostPlatform, buildSplice, buildStack, buildThrough } from './joints/posts';
 import type { Assembly, Connection, ConnectorPart, ResolvedConnection } from './types';
@@ -75,6 +75,8 @@ function build(b: JointBuilder, c: Connection, env: JointEnv): void {
       return buildSocket(b, c);
     case 'beam-platform':
       return buildBeamPlatform(b, c);
+    case 'cross':
+      return buildCross(b, c);
     case 'edge':
       return buildEdge(b, c);
     case 'flange':

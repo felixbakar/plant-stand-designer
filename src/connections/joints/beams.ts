@@ -1,6 +1,6 @@
 import { clamp, multiply, rotationX, rotationY, round, translation, type Vec3 } from '../../core/math';
 import { mm, tenonSize, type JointBuilder, type Sink } from '../builder';
-import type { BeamPlatformConnection, SocketConnection, TeeConnection } from '../types';
+import type { BeamPlatformConnection, CrossConnection, SocketConnection, TeeConnection } from '../types';
 import { lockingPin } from './barEnd';
 
 /** Vertical screw offsets per host face, as a fraction of the beam height. */
@@ -111,6 +111,15 @@ export function buildBeamPlatform(b: JointBuilder, c: BeamPlatformConnection): v
   const beam: Sink = b.on(c.beam);
   const plate = b.on(c.platform);
   const screwed = b.joint.style !== 'tenon';
+  if (c.sunk > 0) {
+    const [from, to] = c.range;
+    const half = c.beamWidth / 2;
+    // Solid sides, so that the groove holds the beam and stiffens the plate.
+    b.seat(c.platform, multiply(c.frame, translation((from + to) / 2, 0, 0)), (to - from) / 2 + c.beamWidth, half + b.c + 6);
+    const end = c.beamLength / 2 + b.c + 0.3;
+    plate.cut({ k: 'box', b: [-end, end, -half - b.c, half + b.c, -c.sunk - 1, 0] }, c.frame);
+    b.dim('Spår i plattan', `${mm(2 * (half + b.c))} brett, ${mm(c.sunk)} djupt`);
+  }
   for (const x of c.points) {
     const m = multiply(c.frame, translation(x, 0, 0));
     if (screwed) {
@@ -131,4 +140,28 @@ export function buildBeamPlatform(b: JointBuilder, c: BeamPlatformConnection): v
   }
   b.dim('Fästpunkter', `${c.points.length} st`);
   if (screwed) b.dim('Skruv', `${b.screw.size}, försänkt i plattan`);
+}
+
+/** Beam resting on another beam, fastened from below. */
+export function buildCross(b: JointBuilder, c: CrossConnection): void {
+  const lower = b.on(c.lower);
+  const upper = b.on(c.upper);
+  // Leaves room for the screws that come from the plate above.
+  const deep = Math.min(16, c.upperHeight * 0.42);
+  if (b.joint.style === 'tenon') {
+    const ps = Math.min(tenonSize(c.width), 12);
+    const depth = Math.min(8, deep);
+    const h = ps / 2 + b.c;
+    upper.cut({ k: 'box', b: [-h, h, -h, h, -1, depth] }, c.frame);
+    lower.add({ k: 'cbox', b: [-ps / 2, ps / 2, -ps / 2, ps / 2, -2, depth - 0.4], c: 0.8 }, c.frame);
+    b.dim('Styrtapp', `${mm(ps)} × ${mm(ps)} × ${mm(depth - 0.4)}`);
+    return;
+  }
+  const down = multiply(c.frame, rotationX(180));
+  b.countersunk(lower, down, -1, c.lowerHeight);
+  const thread = b.joint.style === 'insert' ? Math.min(deep, b.screw.insertDepth + 6) : deep;
+  b.threaded(upper, multiply(down, translation(0, 0, 0)), thread);
+  const len = b.addScrews(c.lowerHeight + thread, 1);
+  if (b.joint.style === 'insert') b.addPlain('insert', 1);
+  b.dim('Skruv underifrån', `${b.screw.size} × ${len}, försänkt`);
 }

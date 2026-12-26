@@ -17,6 +17,7 @@ export const STYLES_BY_KIND: Record<ConnectionKind, JointStyle[]> = {
   tee: ['tenon', 'dovetail', 'screw', 'insert', 'pin'],
   socket: ['tenon', 'screw', 'insert', 'pin'],
   'beam-platform': ['tenon', 'screw', 'insert'],
+  cross: ['tenon', 'screw', 'insert'],
   edge: ['dovetail', 'screw'],
   flange: ['screw', 'insert'],
 };

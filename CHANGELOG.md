@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.10.0
+
+- Bearers: a beam along the underside of a plate that lies in a groove and rests
+  on a cross beam at each end. Its own joints keep clear of the plate's seams.
+- Beams can be pushed up into any plate to get a groove, and beams that lie
+  across each other are screwed together from below.
+- The check points out glued seams that hang free, and counts bearers in when
+  it works out how much a plate bends.
+
 ## 1.9.0
 
 - L-shaped shelf in the library. It copies the size of the L-shaped base, takes

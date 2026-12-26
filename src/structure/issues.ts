@@ -1,8 +1,11 @@
-import { boxesOverlap, poseMatrix, transformBox, type Box3 } from '../core/math';
+import { boxesOverlap, invertRigid, poseMatrix, transformBox, transformPoint, type Box3 } from '../core/math';
 import type { Component, ComponentOf, Project } from '../core/types';
 import type { Assembly } from '../connections/types';
 import { definitionOf } from '../library/definitions';
 import { plateRects } from '../library/plateShape';
+import { seamLines } from '../geometry/split';
+import { addBearer } from '../model/bearer';
+import { bearersOf } from './bearers';
 import { isStanding, sticksOut } from '../model/insidePlate';
 import { straightenPosts } from '../model/straighten';
 import { engagement } from '../connections/builder';
@@ -26,6 +29,7 @@ export function findIssues(project: Project, assembly: Assembly, path: LoadPath,
   stabilityIssues(project, assembly, a, push);
   environmentIssues(project, push);
   jointIssues(assembly, byId, push);
+  seamIssues(project, assembly, a, push);
   looseAccessories(project.components, assembly, push);
   trayIssues(project, push);
   halfHeldBeams(project.components, assembly, push);
@@ -211,6 +215,27 @@ function jointIssues(assembly: Assembly, byId: Map<string, Component>, push: Pus
       ? { label: `Flytta regeln ${mm(Math.abs(z - beam.position[2]))} ${z < beam.position[2] ? 'ner' : 'upp'}`, action: { type: 'move-beam', beam: id, z } }
       : { label: 'Visa delarna', action: { type: 'select', ids: [id] } };
     push('warning', 'crowded', [id, ...x.posts], `${beam.name} sitter för nära stolpens ände`, `Tappen i stolpen och regelns tapp krockar. Regeln behöver sitta minst ${mm(x.clear)} från plattan.`, fix);
+  }
+}
+
+/** Glued seams that hang free between the supports. */
+function seamIssues(project: Project, assembly: Assembly, a: Analysis, push: Push): void {
+  if (!project.printer.autoSplit) return;
+  for (const check of a.platforms) {
+    const c = project.components.find((x) => x.id === check.id);
+    if (c?.type !== 'platform' || check.onGround || check.supports.length < 3) continue;
+    const inv = invertRigid(poseMatrix(c.position, c.rotation));
+    const supports = check.supports.map((s) => transformPoint(inv, [s.x, s.y, c.position[2]]));
+    const bearers = bearersOf(c, project, assembly);
+    const seams = seamLines(c.params, assembly.features.get(c.id)?.seats ?? [], project.printer.bed);
+    const free = seams.filter((s) => {
+      // A bearer across the seam, or a post close to it, carries both sides.
+      if (bearers.some((b) => (b.along === 'x') === (s.axis === 0))) return false;
+      return !supports.some((p) => Math.abs(p[s.axis] - s.at) < 45 && p[1 - s.axis] > s.along[0] && p[1 - s.axis] < s.along[1]);
+    });
+    if (free.length === 0) continue;
+    const possible = addBearer(project.components, c.id).added.length > 0;
+    push('warning', 'seams', [c.id], `${free.length === 1 ? 'En skarv' : `${free.length} skarvar`} i ${c.name} saknar stöd`, `Plattan skrivs ut i flera delar, och limfogarna mitt i spannet är svagast. ${possible ? 'En bärregel i ett spår under plattan bär över dem.' : 'Ställ en stolpe under skarven.'}`, possible ? { label: 'Lägg till bärregel', action: { type: 'bearer', platform: c.id } } : { label: 'Lägg till mittstolpe', action: { type: 'centre-post', platform: c.id } });
   }
 }
 

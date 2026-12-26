@@ -9,6 +9,7 @@ import { cornerSigns } from '../library/plateShape';
 import { createComponent, nextName, numbered } from './factory';
 import { beamBetween, centrePost, cornerPosts, highBeamZ, onPlatform, topOf } from './generators';
 import { sanitiseParam } from './migrate';
+import { addBearer } from './bearer';
 import { insidePlates, isStanding, placeColumn } from './insidePlate';
 import { straightenPosts } from './straighten';
 
@@ -352,6 +353,8 @@ export function applyFix(project: Project, fix: Fix): FixResult {
       return from(addCentrePost(list, fix.platform));
     case 'side-beams':
       return from(addSideBeams(list, fix.axis));
+    case 'bearer':
+      return from(addBearer(list, fix.platform));
     case 'wall-brackets':
       return from(addWallBrackets(list));
     case 'bring-in': {

@@ -31,6 +31,9 @@ function layAcross(parts: PartBody[], bed: [number, number, number] | null): Par
   });
 }
 
+/** A joint in a beam stays this far from the seams of the plate it carries. */
+const SEAM = 45;
+
 /** Range along a bar that a feature touches, with a margin. */
 function featureRange(f: Feature, axis: 0 | 2): [number, number] {
   const s = f.s;
@@ -64,9 +67,10 @@ function segment(
   const n = Math.ceil(total / limit);
   const reach = Math.min(section * 0.9, 34);
   const taken = req.features.map((f) => featureRange(f, axis));
-  const free = (v: number): boolean => taken.every(([a, b]) => v + reach + 4 < a || v - reach - 4 > b);
+  const seams = req.avoid ?? [];
+  const free = (v: number, apart: number): boolean => taken.every(([a, b]) => v + reach + 4 < a || v - reach - 4 > b) && seams.every((s) => Math.abs(s - v) > apart);
   /** Cuts clear of all joints with no piece longer than `most`, or null. */
-  const plan = (most: number): number[] | null => {
+  const plan = (most: number, apart: number): number[] | null => {
     const found: number[] = [];
     for (let i = 1; i < n; i++) {
       const last = found[i - 2] ?? from;
@@ -74,14 +78,15 @@ function segment(
       const lo = Math.max(last + 2 * reach, to - most * (n - i));
       const hi = Math.min(last + most, to - 2 * reach);
       const steps = Array.from({ length: Math.ceil(total / n) }, (_, d) => [ideal + d, ideal - d]).flat();
-      const at = steps.find((v) => v >= lo && v <= hi && free(v));
+      const at = steps.find((v) => v >= lo && v <= hi && free(v, apart));
       if (at === undefined) return null;
       found.push(at);
     }
     return found;
   };
   // Pieces that lie straight on the bed are easier to place than diagonal ones.
-  const cuts = plan(straightLength(req.bed!)) ?? plan(limit) ?? Array.from({ length: n - 1 }, (_, i) => from + (total * (i + 1)) / n);
+  const straight = straightLength(req.bed!);
+  const cuts = plan(straight, SEAM) ?? plan(limit, SEAM) ?? plan(straight, 0) ?? plan(limit, 0) ?? Array.from({ length: n - 1 }, (_, i) => from + (total * (i + 1)) / n);
   const orient = (z: number): Mat4 => (axis === 2 ? translation(0, 0, z) : compose(translation(z, 0, (req as Beam).params.height / 2), rotationY(90)));
   const ts = section * 0.6;
   let s = solid;
