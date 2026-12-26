@@ -181,3 +181,32 @@ test('measuring between two points', async ({ page }) => {
   await page.mouse.click(...(await screenOf(page, [-119, -119, 453])));
   await expect(page.locator('.dim-measure')).toContainText('240 mm');
 });
+
+test('a thicker post stays inside the plate, also when it is dragged outwards', async ({ page }) => {
+  const errors = await openApp(page);
+  await select(page, 'Stolpe 2');
+  await setNumber(page, 'Bredd', '50');
+  await setNumber(page, 'Djup', '50');
+  expect((await component(page, 'Stolpe 2')).position).toEqual([91, -91, 18]);
+  await ready(page);
+  const at = await screenOf(page, [116, -91, 120]);
+  await page.mouse.move(...at);
+  await page.mouse.down();
+  await page.mouse.move(at[0] + 14, at[1] + 6, { steps: 6 });
+  await page.mouse.up();
+  const { position } = await component(page, 'Stolpe 2');
+  expect(position[0]).toBeLessThanOrEqual(91);
+  expect(position[1]).toBeGreaterThanOrEqual(-91);
+  expect(errors).toEqual([]);
+});
+
+test('a post and a plate can be turned a few degrees', async ({ page }) => {
+  const errors = await openApp(page);
+  for (const name of ['Stolpe 2', 'Plattform 1']) {
+    await select(page, name);
+    await setNumber(page, 'Vrid Z', '15');
+    await ready(page);
+    expect((await component(page, name)).rotation[2]).toBe(15);
+  }
+  expect(errors).toEqual([]);
+});

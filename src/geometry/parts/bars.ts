@@ -1,6 +1,6 @@
-import { compose, IDENTITY, rotationX, rotationY, translation, type Mat4 } from '../../core/math';
+import { compose, IDENTITY, rotationX, rotationY, rotationZ, transformBox, translation, type Mat4 } from '../../core/math';
 import type { Feature } from '../../core/types';
-import { subtract, transformSolid, union, type Solid } from '../kernel/csg';
+import { solidBounds, subtract, transformSolid, union, type Solid } from '../kernel/csg';
 import { simplify } from '../kernel/mesh';
 import { box, chamferedBox, cylinder } from '../primitives';
 import { applyFeatures } from '../shapes';
@@ -13,11 +13,22 @@ type Spacer = Extract<PartRequest, { kind: 'spacer' }>;
 
 /** Longest bar that fits, using the bed's diagonal for slender parts. */
 function maxLength(bed: [number, number, number], section: number): number {
-  const a = bed[0] - 2 * BED_MARGIN;
-  const b = bed[1] - 2 * BED_MARGIN;
-  const straight = Math.max(a, b);
-  const diagonal = Math.hypot(a, b) - 2 * section;
-  return Math.max(straight, diagonal);
+  const diagonal = Math.hypot(bed[0] - 2 * BED_MARGIN, bed[1] - 2 * BED_MARGIN) - 2 * section;
+  return Math.max(straightLength(bed), diagonal);
+}
+
+const straightLength = (bed: [number, number, number]): number => Math.max(bed[0], bed[1]) - 2 * BED_MARGIN;
+
+/** Turns a lying bar that only fits across the bed, so that the file fits as it is. */
+function layAcross(parts: PartBody[], bed: [number, number, number] | null): PartBody[] {
+  if (!bed) return parts;
+  return parts.map((p) => {
+    const b = transformBox(p.print, solidBounds(p.solid));
+    const [x, y] = [b.max[0] - b.min[0], b.max[1] - b.min[1]];
+    if (Math.max(x, y) <= straightLength(bed)) return p;
+    const angle = (Math.atan2(bed[1], bed[0]) * 180) / Math.PI;
+    return { ...p, print: compose(rotationZ(x >= y ? angle : angle - 90), p.print) };
+  });
 }
 
 /** Range along a bar that a feature touches, with a margin. */
@@ -49,22 +60,28 @@ function segment(
 ): PartBody[] {
   const total = to - from;
   const limit = req.bed ? maxLength(req.bed, section) : Infinity;
-  if (total <= limit) return [{ label: '', solid, print, note }];
+  if (total <= limit) return layAcross([{ label: '', solid, print, note }], req.bed);
   const n = Math.ceil(total / limit);
   const reach = Math.min(section * 0.9, 34);
   const taken = req.features.map((f) => featureRange(f, axis));
-  const slack = limit - total / n;
-  const cuts: number[] = [];
-  for (let i = 1; i < n; i++) {
-    const ideal = from + (total * i) / n;
-    let at = ideal;
-    for (let d = 0; d <= slack; d += 2) {
-      const free = (v: number): boolean => taken.every(([a, b]) => v + reach + 4 < a || v - reach - 4 > b);
-      if (free(ideal + d)) { at = ideal + d; break; }
-      if (free(ideal - d)) { at = ideal - d; break; }
+  const free = (v: number): boolean => taken.every(([a, b]) => v + reach + 4 < a || v - reach - 4 > b);
+  /** Cuts clear of all joints with no piece longer than `most`, or null. */
+  const plan = (most: number): number[] | null => {
+    const found: number[] = [];
+    for (let i = 1; i < n; i++) {
+      const last = found[i - 2] ?? from;
+      const ideal = from + (total * i) / n;
+      const lo = Math.max(last + 2 * reach, to - most * (n - i));
+      const hi = Math.min(last + most, to - 2 * reach);
+      const steps = Array.from({ length: Math.ceil(total / n) }, (_, d) => [ideal + d, ideal - d]).flat();
+      const at = steps.find((v) => v >= lo && v <= hi && free(v));
+      if (at === undefined) return null;
+      found.push(at);
     }
-    cuts.push(at);
-  }
+    return found;
+  };
+  // Pieces that lie straight on the bed are easier to place than diagonal ones.
+  const cuts = plan(straightLength(req.bed!)) ?? plan(limit) ?? Array.from({ length: n - 1 }, (_, i) => from + (total * (i + 1)) / n);
   const orient = (z: number): Mat4 => (axis === 2 ? translation(0, 0, z) : compose(translation(z, 0, (req as Beam).params.height / 2), rotationY(90)));
   const ts = section * 0.6;
   let s = solid;
@@ -88,7 +105,7 @@ function segment(
     const tenon = union(half, transformSolid(half, rotationX(180)));
     out.push({ label: `skarvtapp ${i + 1}`, solid: transformSolid(tenon, orient(at)), print, note: 'tenon-lying' });
   });
-  return out;
+  return layAcross(out, req.bed);
 }
 
 export function buildPost(req: Post): PartBody[] {

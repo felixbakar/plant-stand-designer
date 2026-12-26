@@ -28,6 +28,13 @@ const half = (p: Post, axis: 0 | 1): number => {
 
 const mm = (v: number): string => (Math.round(v * 10) / 10).toString().replace('.', ',');
 
+/** How far a post has to move to be in line: by its centre, or flush along a side. */
+function offset(post: Post, other: Post, axis: 0 | 1): number {
+  const centre = other.position[axis] - post.position[axis];
+  const wider = half(other, axis) - half(post, axis);
+  return [centre, centre - wider, centre + wider].reduce((a, b) => (Math.abs(b) < Math.abs(a) - 1e-6 ? b : a));
+}
+
 /** Posts that share the storey with the selected one. */
 export function sameStorey(components: Component[], post: Component): Post[] {
   if (post.type !== 'post') return [];
@@ -70,14 +77,16 @@ export function alignmentGuides(post: Component, components: Component[], move: 
 
   for (const along of [0, 1] as const) {
     const across = (1 - along) as 0 | 1;
-    const line = others.map((p) => ({ p, off: p.position[across] - post.position[across], far: p.position[along] - post.position[along] })).filter((o) => Math.abs(o.far) > 20);
+    const line = others.map((p) => ({ p, off: offset(post, p, across), far: p.position[along] - post.position[along] })).filter((o) => Math.abs(o.far) > 20);
     const exact = line.filter((o) => Math.abs(o.off) < EXACT);
     for (const side of [-1, 1]) {
       const row = exact.filter((o) => Math.sign(o.far) === side).sort((a, b) => Math.abs(a.far) - Math.abs(b.far));
       row.forEach((o, i) => {
         outline(out.good, o.p, o.p.position[2] + o.p.params.length);
         if (i !== row.length - 1) return;
-        out.good.push(px, py, z, o.p.position[0], o.p.position[1], z);
+        const end: Vec3 = [px, py, z];
+        end[along] = o.p.position[along];
+        out.good.push(px, py, z, ...end);
       });
       if (row.length > 0) {
         const { p, far } = row[0];
@@ -96,7 +105,7 @@ export function alignmentGuides(post: Component, components: Component[], move: 
     out.off.push(...from, ...to);
     outline(out.off, p, p.position[2] + p.params.length);
     const target: Vec3 = [...post.position];
-    target[across] = p.position[across];
+    target[across] += off;
     out.labels.push({
       id: `off:${along}`,
       // Closer to the other post, away from the selected post's own labels.

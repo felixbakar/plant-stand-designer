@@ -8,6 +8,8 @@ export type Fix =
   | { type: 'centre-post'; platform: string }
   | { type: 'wall-brackets' }
   | { type: 'straighten' }
+  | { type: 'move-beam'; beam: string; z: number }
+  | { type: 'bring-in'; posts: string[] }
   | { type: 'thicken'; platform: string; thickness: number }
   | { type: 'side-beams'; axis: 'x' | 'y' }
   | { type: 'resize-post'; post: string; width: number }

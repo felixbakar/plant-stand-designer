@@ -3,6 +3,7 @@ import type { Component, ComponentOf, Project } from '../core/types';
 import type { Assembly } from '../connections/types';
 import { definitionOf } from '../library/definitions';
 import { plateRects } from '../library/plateShape';
+import { isStanding, sticksOut } from '../model/insidePlate';
 import { straightenPosts } from '../model/straighten';
 import { engagement } from '../connections/builder';
 import type { LoadPath } from './loadPath';
@@ -30,6 +31,7 @@ export function findIssues(project: Project, assembly: Assembly, path: LoadPath,
   halfHeldBeams(project.components, assembly, push);
   overlapIssues(project.components, assembly, push);
   crookedPosts(project.components, push);
+  postsOutside(project.components, push);
 
   const rank: Record<Severity, number> = { error: 0, warning: 1, info: 2 };
   return issues.sort((x, y) => rank[x.severity] - rank[y.severity]);
@@ -87,7 +89,8 @@ function strengthIssues(a: Analysis, byId: Map<string, Component>, push: Push): 
     } else if (factor > 1) {
       push('warning', 'plate-sag', [c.id], `${c.name} kommer att svikta`, `Beräknad nedböjning ${check.deflection.toFixed(1).replace('.', ',')} mm från början och ${check.deflectionLater.toFixed(1).replace('.', ',')} mm efter några år.`, fix);
     }
-    if (span > 330) {
+    // A long span that hardly bends is no reason to add more posts.
+    if (span > 330 && check.deflectionLater > span / 400) {
       push('warning', 'long-span', [c.id], `Långt fritt spann på ${c.name}`, `${mm(span)} mellan stöden. En mittstolpe halverar spannet.`, { label: 'Lägg till mittstolpe', action: { type: 'centre-post', platform: c.id } });
     }
   }
@@ -174,6 +177,8 @@ function looseAccessories(components: Component[], assembly: Assembly, push: Pus
 
 /** Joint features that eat into each other. */
 function jointIssues(assembly: Assembly, byId: Map<string, Component>, push: Push): void {
+  /** Heights that keep a beam clear of the tenons in all its posts. */
+  const crowded = new Map<string, { posts: string[]; min: number; max: number; clear: number }>();
   for (const r of assembly.connections) {
     const c = r.connection;
     if (c.kind !== 'tee') continue;
@@ -182,12 +187,30 @@ function jointIssues(assembly: Assembly, byId: Map<string, Component>, push: Pus
     if (host?.type !== 'post' || beam?.type !== 'beam') continue;
     const z = c.frame[11] - host.position[2];
     const half = beam.params.height / 2;
-    const eng = engagement(Math.min(host.params.width, host.params.depth), host.params.length) + 1;
+    const { length } = host.params;
+    const eng = engagement(Math.min(host.params.width, host.params.depth), length) + 1;
     const joined = (end: string): boolean =>
       assembly.connections.some((o) => (o.connection.kind === 'stack' && [o.connection.lower, o.connection.upper].some((e) => e.id === host.id && e.end.id === end)) || (o.connection.kind === 'post-platform' && o.connection.bar.id === host.id && o.connection.bar.end.id === end));
-    if ((joined('top') && z + half > host.params.length - eng) || (joined('bottom') && z - half < eng)) {
-      push('warning', 'crowded', [beam.id, host.id], `${beam.name} sitter för nära stolpens ände`, `Tappen i stolpen och regelns tapp krockar. Flytta regeln minst ${mm(eng + 2)} från plattan.`, { label: 'Visa delarna', action: { type: 'select', ids: [beam.id] } });
+    const top = joined('top');
+    const bottom = joined('bottom');
+    const x = crowded.get(beam.id) ?? { posts: [], min: -Infinity, max: Infinity, clear: 0 };
+    const clear = Math.ceil(eng + 2);
+    x.min = Math.max(x.min, host.position[2] + (bottom ? clear : 0));
+    x.max = Math.min(x.max, host.position[2] + length - (top ? clear : 0) - beam.params.height);
+    if ((top && z + half > length - eng) || (bottom && z - half < eng)) {
+      x.posts.push(host.id);
+      x.clear = Math.max(x.clear, clear);
     }
+    crowded.set(beam.id, x);
+  }
+  for (const [id, x] of crowded) {
+    if (x.posts.length === 0) continue;
+    const beam = byId.get(id)!;
+    const z = Math.min(x.max, Math.max(x.min, beam.position[2]));
+    const fix: Issue['fix'] = x.min <= x.max
+      ? { label: `Flytta regeln ${mm(Math.abs(z - beam.position[2]))} ${z < beam.position[2] ? 'ner' : 'upp'}`, action: { type: 'move-beam', beam: id, z } }
+      : { label: 'Visa delarna', action: { type: 'select', ids: [id] } };
+    push('warning', 'crowded', [id, ...x.posts], `${beam.name} sitter för nära stolpens ände`, `Tappen i stolpen och regelns tapp krockar. Regeln behöver sitta minst ${mm(x.clear)} från plattan.`, fix);
   }
 }
 
@@ -200,6 +223,14 @@ function trayIssues(project: Project, push: Push): void {
     const fits = (w <= bx - 8 && d <= by - 8) || (w <= by - 8 && d <= bx - 8);
     if (!fits) push('info', 'tray-seams', [c.id], `Täta skarvarna i ${c.name}`, 'Den är större än skrivbädden och skrivs ut i delar. Limma ihop dem, stryk våtrumssilikon i skarvarna och provfyll med vatten innan den används.');
   }
+}
+
+/** Posts that stick out over the edge of the plate they stand on. */
+function postsOutside(components: Component[], push: Push): void {
+  const out = components.filter(isStanding).map((p) => ({ p, by: sticksOut(p, components) })).filter((x) => x.by > 0.5);
+  if (out.length === 0) return;
+  const one = out.length === 1;
+  push('warning', 'outside', out.map((x) => x.p.id), one ? `${out[0].p.name} sticker ut ${mm(Math.max(1, out[0].by))}` : `${out.length} stolpar sticker ut`, 'Stolpen går utanför kanten på plattan, så fogen och kanten blir svagare där. Flytta in den så att hela stolpen står på plattan.', { label: one ? 'Flytta in stolpen' : 'Flytta in stolparna', action: { type: 'bring-in', posts: out.map((x) => x.p.id) } });
 }
 
 /** Posts a few millimetres out of line, which is hard to see in the 3D view. */

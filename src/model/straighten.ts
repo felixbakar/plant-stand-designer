@@ -65,7 +65,7 @@ export function straightenPosts(components: Component[]): { components: Componen
         for (const p of g) {
           if (Math.abs(p.position[axis] - line) < SAME) continue;
           const stack = column(all(), posts.get(p.id)!);
-          if (stack.some((q) => q.locked)) continue;
+          if (stack.some((q) => q.locked || Math.abs(half(q, axis) - half(p, axis)) > SAME)) continue;
           for (const q of stack) {
             const position: Vec3 = [...q.position];
             position[axis] = line;

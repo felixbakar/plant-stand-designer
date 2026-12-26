@@ -3,6 +3,7 @@ import { add, boxCenter, compose, matrixRotation, mergeBoxes, poseMatrix, rotati
 import type { Component } from '../core/types';
 import type { Assembly } from '../connections/types';
 import { movePlateLinked, resizeBy } from '../model/operations';
+import { insidePlates, isStanding } from '../model/insidePlate';
 import { sameStorey } from './alignment';
 import { axisVector, type Grip } from './gizmo';
 import { componentBounds } from '../library/bounds';
@@ -115,6 +116,11 @@ export class Drag {
     if (g.kind === 'axis' && g.axis === 2 && this.s.linked && this.moving.length === 1 && single.type === 'platform') {
       components = movePlateLinked(this.before, this.assembly, single.id, d[2]);
     } else {
+      // A post stops at the edge of the plate, whatever it was snapped to.
+      if (snapping && this.moving.length === 1 && isStanding(single)) {
+        const to = insidePlates({ ...single, position: add(single.position, d) }, this.before);
+        for (const i of [0, 1] as const) if (axes[i]) d[i] = round(to[i] - single.position[i], 3);
+      }
       const ids = new Set(this.moving.map((c) => c.id));
       components = this.before.map((c) => (ids.has(c.id) ? { ...c, position: add(c.position, d) } : c));
     }

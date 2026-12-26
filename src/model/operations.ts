@@ -9,6 +9,7 @@ import { cornerSigns } from '../library/plateShape';
 import { createComponent, nextName, numbered } from './factory';
 import { beamBetween, centrePost, cornerPosts, highBeamZ, onPlatform, topOf } from './generators';
 import { sanitiseParam } from './migrate';
+import { insidePlates, isStanding, placeColumn } from './insidePlate';
 import { straightenPosts } from './straighten';
 
 type Platform = ComponentOf<'platform'>;
@@ -34,7 +35,8 @@ export function withParam(c: Component, key: string, value: ParamValue): Compone
 
 /**
  * Sets a dimension and keeps the stand together: an L grows along its arms
- * while its corner stays put, and a thicker plate lifts what stands on it.
+ * while its corner stays put, a thicker plate lifts what stands on it, and a
+ * thicker post grows inwards from the edge of its plate.
  */
 export function setDimension(components: Component[], ids: string[], key: string, value: ParamValue): Component[] {
   let list = components;
@@ -44,6 +46,10 @@ export function setDimension(components: Component[], ids: string[], key: string
     const next = withParam(c, key, value);
     if (next === c) continue;
     if (!isPlatform(c) || !isPlatform(next)) {
+      if (isStanding(c) && isStanding(next) && (key === 'width' || key === 'depth')) {
+        list = placeColumn(list, id, insidePlates(next, list, c), next);
+        continue;
+      }
       list = list.map((x) => (x.id === id ? next : x));
       continue;
     }
@@ -331,7 +337,6 @@ export interface FixResult {
 export function applyFix(project: Project, fix: Fix): FixResult {
   const list = project.components;
   const from = (g: Generated): FixResult => ({ project: { components: g.components }, select: g.added, reason: g.reason });
-  const change = (id: string, f: (c: Component) => Component): FixResult => ({ project: { components: list.map((c) => (c.id === id ? f(c) : c)) }, select: [id] });
   switch (fix.type) {
     case 'corner-posts':
       return from(addCornerPosts(list, fix.platform));
@@ -341,6 +346,15 @@ export function applyFix(project: Project, fix: Fix): FixResult {
       return from(addSideBeams(list, fix.axis));
     case 'wall-brackets':
       return from(addWallBrackets(list));
+    case 'bring-in': {
+      const next = fix.posts.reduce((l, id) => {
+        const post = l.find((c) => c.id === id);
+        return post && isStanding(post) ? placeColumn(l, id, insidePlates(post, l)) : l;
+      }, list);
+      return { project: { components: next }, select: fix.posts };
+    }
+    case 'move-beam':
+      return { project: { components: list.map((c) => (c.id === fix.beam ? { ...c, position: [c.position[0], c.position[1], fix.z] } : c)) }, select: [fix.beam] };
     case 'straighten': {
       const s = straightenPosts(list);
       return { project: { components: s.components }, select: s.moved };
@@ -348,7 +362,7 @@ export function applyFix(project: Project, fix: Fix): FixResult {
     case 'thicken':
       return thicken(list, fix.platform, fix.thickness);
     case 'resize-post':
-      return change(fix.post, (c) => withParam(withParam(c, 'width', fix.width), 'depth', fix.width));
+      return { project: { components: setDimension(setDimension(list, [fix.post], 'width', fix.width), [fix.post], 'depth', fix.width) }, select: [fix.post] };
     case 'material':
       return { project: { material: fix.material } };
     case 'select':

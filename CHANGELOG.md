@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.8.0
+
+- A post that is made thicker grows inwards from the edge of its plate instead
+  of sticking out. Stacked posts and beams follow.
+- Dragged posts stop at the edge of the plate.
+- Posts of different sizes line up along their outer sides as well.
+- The check finds posts that stick out and moves them in with one tap.
+- A beam too close to the end of a post can be moved clear with one tap.
+- Long spans are only reported when the plate also bends noticeably.
+- Long beams are cut so that the pieces lie straight on the print bed when they
+  can. Pieces that only fit diagonally are turned in the exported files.
+
 ## 1.7.1
 
 - Fixed the page crashing after a part was turned. A rounding error made the

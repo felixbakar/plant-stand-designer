@@ -65,10 +65,13 @@ export function snapMove(box: Box3, delta: Vec3, others: Box3[], o: SnapOptions)
       // Standing in line with another post beats every nearby face.
       const [lo, hi] = moved(axis);
       for (const t of o.far ?? []) {
-        const at = (t.min[axis] + t.max[axis]) / 2;
-        const d = at - (lo + hi) / 2;
-        const cost = Math.abs(d) - o.reach;
-        if (Math.abs(d) <= o.reach * 1.3 && (!best || cost < best.cost)) best = { d, cost, guide: { axis, at, target: t } };
+        // Posts of another size can also be flush along one side.
+        const mid = (t.min[axis] + t.max[axis]) / 2;
+        for (const [own, at, bias] of [[(lo + hi) / 2, mid, 0], [lo, t.min[axis], 0.2], [hi, t.max[axis], 0.2]]) {
+          const d = at - own;
+          const cost = Math.abs(d) + bias - o.reach;
+          if (Math.abs(d) <= o.reach * 1.3 && (!best || cost < best.cost)) best = { d, cost, guide: { axis, at, target: t } };
+        }
       }
     }
     if (best) {
