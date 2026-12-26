@@ -47,6 +47,7 @@ export function analyse(project: Project, assembly: Assembly, weights?: Map<stri
     .filter((c): c is ComponentOf<'platform'> => c.type === 'platform')
     .map((c) => checkPlatform(c, path, materialOf(c), t, environment.years, bearersOf(c, project, assembly), shared));
 
+  const bending = hookMoments(components, assembly);
   const posts: BarCheck[] = [];
   const beams: BarCheck[] = [];
   for (const c of components) {
@@ -55,7 +56,7 @@ export function analyse(project: Project, assembly: Assembly, weights?: Map<stri
     const force = path.bars.get(c.id) ?? 0;
     if (c.type === 'post') {
       const s = barSection(Math.max(c.params.width, c.params.depth), Math.min(c.params.width, c.params.depth), printer);
-      const stress = Math.max(0, force) / s.area;
+      const stress = Math.max(0, force) / s.area + ((bending.get(c.id) ?? 0) * s.edge) / s.inertia;
       const e = m.modulus / creepFactor(m, t, environment.years);
       // Free at the top (K = 2), safety factor 3 against buckling.
       const buckling = (Math.PI ** 2 * e * s.inertia) / (2 * c.params.length) ** 2 / 3;
@@ -83,7 +84,7 @@ export function analyse(project: Project, assembly: Assembly, weights?: Map<stri
   }
 
   const analysis: Analysis = {
-    plantLoad: components.reduce((s, c) => s + (c.type === 'platform' ? c.params.load : 0), 0),
+    plantLoad: components.reduce((s, c) => s + (c.type === 'platform' || c.type === 'hook' ? c.params.load : 0), 0),
     selfWeight: components.reduce((s, c) => s + weight(c.id), 0),
     allowable: allowableStress(MATERIALS[project.material], t),
     platforms,
@@ -95,6 +96,21 @@ export function analyse(project: Project, assembly: Assembly, weights?: Map<stri
   };
   analysis.issues = findIssues(project, assembly, path, analysis);
   return analysis;
+}
+
+/** Bending moment in each post from the plants that hang on it, N mm. */
+function hookMoments(components: Component[], assembly: Assembly): Map<string, number> {
+  const sums = new Map<string, [number, number]>();
+  for (const { connection: x } of assembly.connections) {
+    if (x.kind !== 'flange') continue;
+    const h = components.find((c) => c.id === x.owner);
+    if (h?.type !== 'hook') continue;
+    // The flange looks into the post, the arm points the other way.
+    const m = h.params.load * 9.81 * (h.params.reach + 15);
+    const [a, b] = sums.get(x.mate) ?? [0, 0];
+    sums.set(x.mate, [a - x.frame[2] * m, b - x.frame[6] * m]);
+  }
+  return new Map([...sums].map(([id, [a, b]]) => [id, Math.hypot(a, b)]));
 }
 
 function checkPlatform(
@@ -165,6 +181,8 @@ function checkStability(components: Component[], path: LoadPath, weight: (id: st
     };
     add(weight(comp.id), mid);
     if (comp.type === 'platform') add(comp.params.load, [mid[0], mid[1], b.max[2] + PLANT_CENTRE]);
+    // A hanging plant pulls where it hangs, its weight a little below the hook.
+    if (comp.type === 'hook') add(comp.params.load, transformPoint(m, [comp.params.reach, 0, -PLANT_CENTRE]));
     if (path.onGround.has(comp.id)) {
       const p = definitionOf(comp.type).bounds(comp.params as never);
       const feet = comp.type === 'platform' ? plateOutline(comp.params) : [p.min[0], p.max[0]].flatMap((x) => [p.min[1], p.max[1]].map((y): [number, number] => [x, y]));

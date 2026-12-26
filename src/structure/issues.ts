@@ -11,7 +11,8 @@ import { isStanding, sticksOut } from '../model/insidePlate';
 import { straightenPosts } from '../model/straighten';
 import { engagement } from '../connections/builder';
 import type { LoadPath } from './loadPath';
-import { MATERIALS } from './materials';
+import { hookLimit } from './hook';
+import { allowableStress, MATERIALS } from './materials';
 import type { Analysis, Issue, Severity } from './types';
 
 const mm = (v: number): string => `${Math.round(v)} mm`;
@@ -33,6 +34,7 @@ export function findIssues(project: Project, assembly: Assembly, path: LoadPath,
   seamIssues(project, assembly, a, push);
   looseAccessories(project.components, assembly, push);
   trayIssues(project, push);
+  hookIssues(project, push);
   halfHeldBeams(project.components, assembly, push);
   overlapIssues(project.components, assembly, push);
   crookedPosts(project.components, push);
@@ -169,7 +171,7 @@ function environmentIssues(project: Project, push: Push): void {
   }
 }
 
-const ACCESSORIES = new Set<Component['type']>(['cableClip', 'ledMount', 'bracket', 'brace', 'foot']);
+const ACCESSORIES = new Set<Component['type']>(['cableClip', 'ledMount', 'bracket', 'brace', 'foot', 'hook']);
 
 /** Brackets, clips and feet that do not touch anything they can be screwed to. */
 function looseAccessories(components: Component[], assembly: Assembly, push: Push): void {
@@ -218,6 +220,17 @@ function jointIssues(assembly: Assembly, byId: Map<string, Component>, push: Pus
       ? { label: `Flytta regeln ${mm(Math.abs(z - beam.position[2]))} ${z < beam.position[2] ? 'ner' : 'upp'}`, action: { type: 'move-beam', beam: id, z } }
       : { label: 'Visa delarna', action: { type: 'select', ids: [id] } };
     push('warning', 'crowded', [id, ...x.posts], `${beam.name} sitter för nära stolpens ände`, `Tappen i stolpen och regelns tapp krockar. Regeln behöver sitta minst ${mm(x.clear)} från plattan.`, fix);
+  }
+}
+
+/** Hooks with a heavier plant than the arm or its upper screw should hold for years. */
+function hookIssues(project: Project, push: Push): void {
+  for (const c of project.components) {
+    if (c.type !== 'hook' || c.params.load <= 0) continue;
+    const allow = allowableStress(MATERIALS[c.material ?? project.material], project.environment.temperature);
+    const safe = hookLimit(c.params, allow);
+    if (c.params.load <= safe) continue;
+    push(c.params.load > safe * 1.5 ? 'error' : 'warning', 'hook', [c.id], `${c.name} har för tung växt`, `Den här kroken bör inte bära mer än ungefär ${safe.toFixed(1).replace('.', ',')} kg i längden. Gör armen tjockare eller högre, eller häng växten närmare stolpen.`, { label: 'Visa delen', action: { type: 'select', ids: [c.id] } });
   }
 }
 

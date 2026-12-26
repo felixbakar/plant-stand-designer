@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.12.0
+
+- Hooks for hanging plants on the posts, in three sizes. They are placed where
+  the pot has room, and the plant's weight counts in the load on the post, the
+  stability and the total. The check says how much each hook can hold.
+
 ## 1.11.0
 
 - A shelf that sticks out can be carried without new posts: a beam in a groove

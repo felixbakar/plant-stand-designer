@@ -10,6 +10,7 @@ const GROUPS: { label: string; types: ComponentType[] }[] = [
   { label: 'Vertikala reglar', types: ['post', 'spacer', 'foot'] },
   { label: 'Horisontella reglar', types: ['beam'] },
   { label: 'Kopplingar och fästen', types: ['coupling', 'bracket', 'brace'] },
+  { label: 'Växtkrokar', types: ['hook'] },
   { label: 'Belysning och kablar', types: ['ledMount', 'cableClip'] },
 ];
 

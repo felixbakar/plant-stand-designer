@@ -7,6 +7,7 @@ export const CATEGORIES: { id: Category; label: string }[] = [
   { id: 'corners', label: 'Hörnfästen' },
   { id: 'couplings', label: 'Kopplingar' },
   { id: 'braces', label: 'Förstärkningar' },
+  { id: 'hanging', label: 'Hänga växter' },
   { id: 'lighting', label: 'Belysning' },
   { id: 'cables', label: 'Kablar' },
 ];
@@ -43,6 +44,10 @@ export const CATALOG: CatalogItem[] = [
 
   { id: 'gusset', type: 'bracket', category: 'braces', label: 'Kilförstärkning', description: 'Vinkel med bärande kil', params: { legA: 55, legB: 55, web: 'center', width: 30 } },
   { id: 'brace', type: 'brace', category: 'braces', label: 'Snedstötta', description: 'Stagar mellan stolpe och platta' },
+
+  { id: 'hook', type: 'hook', category: 'hanging', label: 'Växtkrok', description: '140 mm ut från stolpen' },
+  { id: 'hook-short', type: 'hook', category: 'hanging', label: 'Kort växtkrok', description: '90 mm ut, små krukor', params: { reach: 90, height: 65, thickness: 12, load: 1 } },
+  { id: 'hook-long', type: 'hook', category: 'hanging', label: 'Lång växtkrok', description: '200 mm ut, stora krukor', params: { reach: 200, height: 140, width: 26, thickness: 18, load: 3 } },
 
   { id: 'led-channel', type: 'ledMount', category: 'lighting', label: 'Fäste för LED-profil', description: 'Snäpper fast runt profilen' },
   { id: 'led-t5', type: 'ledMount', category: 'lighting', label: 'Fäste för T5-rör', description: '16 mm', params: { variant: 'tube', size: 16 } },

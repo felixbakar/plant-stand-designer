@@ -112,6 +112,10 @@ export function traceLoads(components: Component[], assembly: Assembly, weight: 
   for (const [owner, list] of flanges) {
     const o = byId.get(owner)!;
     const mates = list.map((r) => (r.connection.kind === 'flange' ? r.connection : null)!);
+    if (o.type === 'hook') {
+      link(owner, mates[0].mate, origin(mates[0].frame));
+      continue;
+    }
     const plate = mates.find((m) => byId.get(m.mate)?.type === 'platform' && m.frame[10] > 0.9);
     // A brace under a beam hands the beam's load to its post.
     const beam = mates.find((m) => byId.get(m.mate)?.type === 'beam' && m.frame[10] > 0.9);
@@ -172,6 +176,7 @@ function solve(
     const mid = transformPoint(m, [cx, cy, (local.min[2] + local.max[2]) / 2]);
     own.push({ at: { x: mid[0], y: mid[1] }, force: weight(c.id) * G });
     if (c.type === 'platform') own.push({ at: { x: mid[0], y: mid[1] }, force: c.params.load * G });
+    if (c.type === 'hook') own.push({ at: { x: mid[0], y: mid[1] }, force: c.params.load * G });
   }
 
   const plates: LoadPath['plates'] = new Map();

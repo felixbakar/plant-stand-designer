@@ -82,6 +82,7 @@ export type Category =
   | 'corners'
   | 'couplings'
   | 'braces'
+  | 'hanging'
   | 'lighting'
   | 'cables';
 

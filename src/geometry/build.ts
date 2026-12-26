@@ -2,7 +2,7 @@ import { boxSize, transformBox, type Box3, type Mat4, type Vec3 } from '../core/
 import { solidBounds } from './kernel/csg';
 import { simplify, toMesh, type Mesh } from './kernel/mesh';
 import { validateMesh, type MeshReport } from './kernel/validate';
-import { buildBrace, buildBracket, buildCableClip, buildCoupling, buildFoot, buildLedMount } from './parts/accessories';
+import { buildBrace, buildBracket, buildCableClip, buildCoupling, buildFoot, buildHook, buildLedMount } from './parts/accessories';
 import { buildBeam, buildPost, buildSpacer } from './parts/bars';
 import { buildPlatform } from './parts/platform';
 import type { AnyRequest, PartBody, PrintNote } from './parts/types';
@@ -43,6 +43,8 @@ function bodies(req: AnyRequest): PartBody[] {
       return buildCableClip(req);
     case 'ledMount':
       return buildLedMount(req);
+    case 'hook':
+      return buildHook(req);
     case 'connector':
       return [{ label: '', solid: simplify(applyFeatures([], req.features)), print: req.print, note: 'tenon-lying' }];
   }

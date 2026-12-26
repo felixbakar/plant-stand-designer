@@ -111,6 +111,18 @@ export interface LedMountParams {
   wall: number;
 }
 
+export interface HookParams {
+  /** From the post to the point where the plant hangs. */
+  reach: number;
+  /** Length of the back plate below the arm. */
+  height: number;
+  width: number;
+  /** Height of the arm. */
+  thickness: number;
+  /** Weight of the hanging plant in kilograms. */
+  load: number;
+}
+
 export interface ParamsByType {
   platform: PlatformParams;
   post: PostParams;
@@ -122,6 +134,7 @@ export interface ParamsByType {
   foot: FootParams;
   cableClip: CableClipParams;
   ledMount: LedMountParams;
+  hook: HookParams;
 }
 
 export type ComponentType = keyof ParamsByType;

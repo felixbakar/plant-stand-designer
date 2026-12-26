@@ -3,6 +3,7 @@ import type { ComponentType } from '../core/types';
 import { bracketDef, braceDef, cableClipDef, footDef, ledMountDef } from './accessories';
 import { couplingDef } from './couplings';
 import { centred, fromOrigin } from './handles';
+import { hookDef } from './hooks';
 import type { BarEnd, ComponentDef } from './types';
 
 /** Ends of a bar standing along local Z. */
@@ -136,6 +137,7 @@ export const DEFINITIONS: { [T in ComponentType]: ComponentDef<T> } = {
   foot: footDef,
   cableClip: cableClipDef,
   ledMount: ledMountDef,
+  hook: hookDef,
 };
 
 /** Type-erased lookup; params always belong to the matching definition. */

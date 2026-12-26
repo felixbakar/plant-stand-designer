@@ -1,12 +1,13 @@
-import { add, boxesOverlap, poseMatrix, round, transformBox, type Box3, type Vec3 } from '../core/math';
+import { add, boxesOverlap, poseMatrix, round, transformBox, transformPoint, type Box3, type Vec3 } from '../core/math';
 import type { Component, ComponentOf } from '../core/types';
 import type { CatalogItem } from '../library/types';
 import { componentBounds } from '../library/bounds';
+import { HOOK_TOP, potRadius } from '../library/hooks';
 import { couplingHub } from '../library/couplings';
 import { cornerSigns, onPlate, plateArea, plateRects } from '../library/plateShape';
 import { createComponent, fromCatalog, nextName } from './factory';
 import { cornerOffsets, highBeamZ, beamBetween, onPlatform, topOf } from './generators';
-import { insidePlates } from './insidePlate';
+import { insidePlates, isStanding } from './insidePlate';
 import { addWallBrackets, isPlatform, isPost, levelsOf, plateBelow, withParam, type Generated } from './operations';
 
 type Platform = ComponentOf<'platform'>;
@@ -67,6 +68,8 @@ export function placeNew(item: CatalogItem, components: Component[], selection: 
       const y = [0, -60, 60][taken % 3];
       return one(at(fresh, [p.position[0] + (taken > 2 ? 40 : 0), p.position[1] + y, p.position[2]]));
     }
+    case 'hook':
+      return one(placeHook(fresh, components, selected));
     case 'cableClip': {
       const post = selected && isPost(selected) ? selected : components.filter(isPost).sort((a, b) => b.position[1] - a.position[1])[0];
       if (!post) return one(at(fresh, besideAll(components)));
@@ -287,6 +290,52 @@ function placeBracket<T extends ComponentOf<'bracket'> | ComponentOf<'brace'>>(c
     }
   }
   return at(c, besideAll(components));
+}
+
+/**
+ * A hook goes high up on the selected post, or the next one, on the side that
+ * has the most room for a hanging pot and points away from the stand.
+ */
+function placeHook(hook: ComponentOf<'hook'>, components: Component[], selected: Component | undefined): ComponentOf<'hook'> {
+  const posts = components.filter(isStanding).sort((a, b) => b.position[2] + b.params.length - a.position[2] - a.params.length);
+  const order = selected && isPost(selected) ? [selected, ...posts.filter((p) => p !== selected)] : posts;
+  const plates = components.filter(isPlatform);
+  const count = Math.max(1, posts.length);
+  const cx = posts.reduce((s, p) => s + p.position[0], 0) / count;
+  const cy = posts.reduce((s, p) => s + p.position[1], 0) / count;
+  const pot = potRadius(hook.params);
+  const hanging = components.flatMap((c): Box3[] => {
+    if (c.type !== 'hook') return [];
+    const [x, y, z] = transformPoint(poseMatrix(c.position, c.rotation), [c.params.reach, 0, 0]);
+    const r = potRadius(c.params);
+    return [{ min: [x - r, y - r, z - r * 3.4], max: [x + r, y + r, z] }];
+  });
+  let best: { at: ComponentOf<'hook'>; score: number } | null = null;
+  order.forEach((post, rank) => {
+    const width = Math.min(hook.params.width, post.params.width, post.params.depth);
+    for (const side of [0, 90, 180, 270]) {
+      const angle = ((post.rotation[2] + side) * Math.PI) / 180;
+      const [ux, uy] = [Math.cos(angle), Math.sin(angle)];
+      const half = (side % 180 === 0 ? post.params.width : post.params.depth) / 2;
+      const away = ux * (post.position[0] - cx) + uy * (post.position[1] - cy);
+      const start = post.position[2] + post.params.length - HOOK_TOP - 34;
+      // Both screws stay clear of the tenons in the ends of the post.
+      const height = Math.min(hook.params.height, start - post.position[2] - 20);
+      if (height < 50) continue;
+      for (let z = start; z >= post.position[2] + height + 20; z -= 20) {
+        const placed: ComponentOf<'hook'> = { ...hook, position: [round(post.position[0] + ux * half, 4), round(post.position[1] + uy * half, 4), round(z, 1)], rotation: [0, 0, (post.rotation[2] + side) % 360], params: { ...hook.params, width, height } };
+        const box = componentBounds(placed);
+        const others = components.filter((c) => c.id !== post.id);
+        if (others.some((c) => boxesOverlap(box, componentBounds(c), 0.5))) continue;
+        const [hx, hy] = [placed.position[0] + ux * hook.params.reach, placed.position[1] + uy * hook.params.reach];
+        const room: Box3 = { min: [hx - pot, hy - pot, z - pot * 3.4], max: [hx + pot, hy + pot, z] };
+        const clash = hanging.some((b) => boxesOverlap(room, b)) || plates.some((c) => overlapsPlate(c, room)) || others.some((c) => c.type !== 'platform' && boxesOverlap(room, componentBounds(c)));
+        const score = away * 0.5 - (clash ? 1000 : 0) - (selected && isPost(selected) ? rank * 5000 : 0) - (post.position[2] + post.params.length - z) * 0.2;
+        if (!best || score > best.score) best = { at: placed, score };
+      }
+    }
+  });
+  return (best as { at: ComponentOf<'hook'> } | null)?.at ?? at(hook, besideAll(components));
 }
 
 /** Feet come in fours, and the whole stand is lifted onto them. */

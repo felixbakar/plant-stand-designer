@@ -32,7 +32,7 @@ export function componentRequest(
   const f = features ?? EMPTY;
   const { printer } = project;
   // Load does not change the shape; leaving it out avoids needless rebuilds.
-  const params = c.type === 'platform' ? { ...c.params, load: 0 } : c.params;
+  const params = c.type === 'platform' || c.type === 'hook' ? { ...c.params, load: 0 } : c.params;
   return keyed(
     tidy({
       kind: c.type,

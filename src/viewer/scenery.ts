@@ -1,9 +1,10 @@
 import {
   BufferAttribute, BufferGeometry, Color, CylinderGeometry, DirectionalLight, Group, HemisphereLight, InstancedMesh, LineBasicMaterial, LineSegments,
-  Mesh, MeshStandardMaterial, Object3D, PlaneGeometry, ShadowMaterial, Shape, ShapeGeometry, type Scene,
+  Mesh, MeshStandardMaterial, Object3D, PlaneGeometry, ShadowMaterial, Shape, ShapeGeometry, Vector3, type Scene,
 } from 'three';
 import { poseMatrix, transformPoint } from '../core/math';
-import type { Component } from '../core/types';
+import type { Component, ComponentOf } from '../core/types';
+import { potRadius } from '../library/hooks';
 import { plateRects } from '../library/plateShape';
 
 /** Floor grid with a fine and a coarse line spacing. */
@@ -84,12 +85,13 @@ export class Plants {
   private readonly pot = new MeshStandardMaterial({ color: '#b5654a', roughness: 0.9 });
   private readonly soil = new MeshStandardMaterial({ color: '#3b2d25', roughness: 1 });
   private readonly leaf = new MeshStandardMaterial({ color: '#3f7d4d', roughness: 0.6, side: 2 });
+  private readonly cord = new MeshStandardMaterial({ color: '#d8c9a3', roughness: 1 });
   private readonly leafShape = leafGeometry();
 
   private drawn = '';
 
   update(components: Component[], visible: boolean): void {
-    const key = visible ? JSON.stringify(components.filter((c) => c.type === 'platform').map((c) => [c.position, c.rotation, c.params, c.hidden])) : '';
+    const key = visible ? JSON.stringify(components.filter((c) => c.type === 'platform' || c.type === 'hook').map((c) => [c.position, c.rotation, c.params, c.hidden])) : '';
     if (key === this.drawn) return;
     this.drawn = key;
     this.group.traverse((o) => {
@@ -99,6 +101,7 @@ export class Plants {
     this.group.clear();
     if (!visible) return;
     const plates = components.filter((c) => c.type === 'platform' && !c.hidden);
+    for (const c of components) if (c.type === 'hook' && !c.hidden && c.params.load > 0) this.group.add(this.hanging(c));
     for (const c of plates) {
       if (c.type !== 'platform' || c.params.load <= 0) continue;
       const above = plates.filter((p) => p.position[2] > c.position[2] + 20 && Math.abs(p.position[0] - c.position[0]) < 80 && Math.abs(p.position[1] - c.position[1]) < 80);
@@ -121,6 +124,27 @@ export class Plants {
         }
       }
     }
+  }
+
+  /** Pot in three cords below a hook. */
+  private hanging(c: ComponentOf<'hook'>): Group {
+    const g = new Group();
+    const r = potRadius(c.params);
+    const drop = r * 1.9;
+    const plant = this.plant(r, r * 2.6);
+    plant.position.z = -drop - r * 1.5;
+    g.add(plant);
+    for (let i = 0; i < 3; i++) {
+      const a = (i * 2 * Math.PI) / 3 + 0.5;
+      const from = new Vector3(0, 0, 2);
+      const to = new Vector3(Math.cos(a) * r * 0.96, Math.sin(a) * r * 0.96, -drop);
+      const cord = new Mesh(new CylinderGeometry(0.9, 0.9, from.distanceTo(to), 6), this.cord);
+      cord.position.copy(from).add(to).multiplyScalar(0.5);
+      cord.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), to.sub(from).normalize());
+      g.add(cord);
+    }
+    g.position.set(...transformPoint(poseMatrix(c.position, c.rotation), [c.params.reach, 0, 0]));
+    return g;
   }
 
   private plant(r: number, clear: number): Group {

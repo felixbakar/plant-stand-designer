@@ -13,7 +13,7 @@ export interface GuideStep {
   hardware: Hardware[];
 }
 
-const ACCESSORY = new Set<Component['type']>(['bracket', 'brace', 'foot', 'ledMount', 'cableClip']);
+const ACCESSORY = new Set<Component['type']>(['bracket', 'brace', 'foot', 'ledMount', 'cableClip', 'hook']);
 
 const centreOf = (c: Component): Vec3 =>
   boxCenter(transformBox(poseMatrix(c.position, c.rotation), definitionOf(c.type).bounds(c.params as never)));

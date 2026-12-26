@@ -164,3 +164,18 @@ test('a shelf that sticks out is carried without new posts', async ({ page }) =>
   expect(after.filter((c) => c.type === 'post').length).toBe(posts);
   expect(after.filter((c) => c.type === 'brace').length).toBe(2);
 });
+
+test('a plant is hung on the selected post', async ({ page }) => {
+  await openApp(page);
+  await page.evaluate(() => {
+    const s = window.__stand!.project.getState();
+    s.select(s.project.components.filter((c) => c.name === 'Stolpe 6').map((c) => c.id));
+  });
+  await page.locator('.dock button').first().tap();
+  await page.locator('.tile').filter({ has: page.getByText('Växtkrok', { exact: true }) }).tap();
+  await ready(page);
+  const hook = await component(page, 'Växtkrok 1');
+  const post = await component(page, 'Stolpe 6');
+  expect(Math.hypot(hook.position[0] - post.position[0], hook.position[1] - post.position[1])).toBeCloseTo(15, 1);
+  await expect(page.locator('.status')).toContainText('Inga problem');
+});

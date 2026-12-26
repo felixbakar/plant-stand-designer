@@ -1,6 +1,7 @@
 import { IDENTITY, multiply, rotationX, rotationY, translation, type Mat4 } from '../../core/math';
 import { SCREWS } from '../../connections/fits';
 import { bracketHoles, CLIP_TAB, clipSpan, LED_WING, ledOuterWidth } from '../../library/accessories';
+import { HOOK_PLATE, HOOK_TIP, HOOK_TOP } from '../../library/hooks';
 import { COUPLING_ARMS, couplingHub, couplingSockets } from '../../library/couplings';
 import { intersect, subtract, transformSolid, union, type Solid } from '../kernel/csg';
 import { simplify } from '../kernel/mesh';
@@ -82,6 +83,26 @@ export function buildBrace(req: Req<'brace'>): PartBody[] {
   s = simplify(union(s, profile([a, d, c, b], p.width)));
   s = screwHole(s, multiply(translation(p.run - 9, 0, 0), rotationX(180)), t, req.holeCompensation);
   s = screwHole(s, multiply(translation(0, 0, -p.rise + 9), rotationY(90)), t, req.holeCompensation);
+  return [{ label: '', solid: simplify(applyFeatures(s, req.features)), print: ON_SIDE, note: 'side' }];
+}
+
+export function buildHook(req: Req<'hook'>): PartBody[] {
+  const p = req.params;
+  const t = HOOK_PLATE;
+  const a = p.thickness;
+  const end = p.reach + HOOK_TIP;
+  // The arm ends in a saddle with a raised tip, so that the pot can not slide off.
+  let s = profile([
+    [0, -a], [end - 5, -a], [end, -a + 5], [end, 9], [end - 5, 9], [p.reach + 6, -1], [p.reach + 2, -4], [p.reach - 2, -4], [p.reach - 7, 0], [0, 0],
+  ], p.width);
+  s = union(s, profile([[0, -p.height], [t, -p.height], [t, HOOK_TOP], [0, HOOK_TOP]], p.width));
+  // Strut from just above the lower screw to two thirds out along the arm.
+  const foot = -p.height + 22;
+  const out = Math.max(t + 14, p.reach * 0.68);
+  const w = Math.max(8, a * 0.75);
+  if (foot + w * 1.5 < -a - 4) s = union(s, profile([[t / 2, foot], [out + w * 1.2, -a / 2], [out - w * 0.3, -a / 2], [t / 2, foot + w * 1.5]], p.width));
+  s = simplify(s);
+  for (const z of [HOOK_TOP - 11, -p.height + 10]) s = screwHole(s, multiply(translation(0, 0, z), rotationY(90)), t, req.holeCompensation);
   return [{ label: '', solid: simplify(applyFeatures(s, req.features)), print: ON_SIDE, note: 'side' }];
 }
 
