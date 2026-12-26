@@ -12,6 +12,7 @@
     "typecheck": "tsc --noEmit",
     "test:unit": "node --import tsx --test \"tests/unit/**/*.test.ts\"",
     "test:e2e": "playwright test",
+    "test:live": "playwright test -g \"starts with|export formats|survives a reload|phone layout|offline\"",
     "check": "npm run typecheck && npm run test:unit && npm run build && npm run test:e2e"
   },
   "dependencies": {

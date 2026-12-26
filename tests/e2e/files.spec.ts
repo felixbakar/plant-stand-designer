@@ -139,3 +139,21 @@ test('the visual mode never changes dimensions', async ({ page }) => {
   expect(after.appearance.opacity).toBeCloseTo(0.5);
   expect(after.components).toEqual(before.components);
 });
+
+test('the app opens offline after the first visit', async ({ page, context }) => {
+  await openApp(page);
+  // The service worker reports in and caches what the first visit loaded.
+  await page.waitForFunction(async () => {
+    const names = await caches.keys();
+    const cache = await caches.open(names.find((n) => n.startsWith('plant-stand-designer-')) ?? 'none');
+    const urls = (await cache.keys()).map((r) => r.url);
+    return urls.some((u) => u.includes('worker')) && urls.some((u) => /assets\/index.*js/.test(u)) && urls.some((u) => /pdf/.test(u));
+  }, null, { timeout: 30_000 });
+  await context.setOffline(true);
+  await page.reload();
+  await ready(page);
+  await expect(page.locator('.status')).toContainText('240 × 240 × 454');
+  await page.getByRole('button', { name: 'Exportera' }).click();
+  expect((await exportAs(page, /Ritning/)).data.length).toBeGreaterThan(10_000);
+  await context.setOffline(false);
+});
