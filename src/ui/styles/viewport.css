@@ -129,6 +129,14 @@ button.dim-label::after {
   }
 }
 
+.view-remove {
+  position: absolute;
+  top: 38px;
+  right: 108px;
+  border: 1px solid var(--line-2);
+  background: var(--panel);
+}
+
 .view-tools,
 .view-options {
   position: absolute;
@@ -243,6 +251,12 @@ button.dim-label::after {
   .cube {
     top: 48px;
     right: 48px;
+  }
+  .view-remove {
+    top: 27px;
+    right: 96px;
+    min-width: 44px;
+    height: 44px;
   }
   .view-hint {
     top: auto;

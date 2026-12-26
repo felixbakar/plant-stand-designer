@@ -24,6 +24,7 @@ export function findIssues(project: Project, assembly: Assembly, path: LoadPath,
   environmentIssues(project, push);
   jointIssues(assembly, byId, push);
   looseAccessories(project.components, assembly, push);
+  halfHeldBeams(project.components, assembly, push);
   overlapIssues(project.components, assembly, push);
 
   const rank: Record<Severity, number> = { error: 0, warning: 1, info: 2 };
@@ -173,6 +174,18 @@ function jointIssues(assembly: Assembly, byId: Map<string, Component>, push: Pus
     if ((joined('top') && z + half > host.params.length - eng) || (joined('bottom') && z - half < eng)) {
       push('warning', 'crowded', [beam.id, host.id], `${beam.name} sitter för nära stolpens ände`, `Tappen i stolpen och regelns tapp krockar. Flytta regeln minst ${mm(eng + 2)} från plattan.`, { label: 'Visa delarna', action: { type: 'select', ids: [beam.id] } });
     }
+  }
+}
+
+/** Beams that reach a post at one end only. */
+function halfHeldBeams(components: Component[], assembly: Assembly, push: Push): void {
+  for (const c of components) {
+    if (c.type !== 'beam') continue;
+    const mine = assembly.connections.filter((r) => r.connection.members.includes(c.id)).map((r) => r.connection);
+    if (mine.some((x) => x.kind === 'beam-platform')) continue;
+    const ends = mine.filter((x) => (x.kind === 'tee' && x.bar.id === c.id) || x.kind === 'socket' || x.kind === 'splice').length;
+    if (ends !== 1) continue;
+    push('warning', 'half-held', [c.id], `${c.name} sitter bara i ena änden`, 'Fogen i andra änden saknas, så regeln stagar inget. Passa in den mellan två stolpar.', { label: 'Visa delen', action: { type: 'select', ids: [c.id] } });
   }
 }
 

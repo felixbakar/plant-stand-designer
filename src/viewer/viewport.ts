@@ -111,8 +111,9 @@ export class Viewport {
         if (s.analysis !== old.analysis) this.syncHighlight();
       }),
       useUi.subscribe((s, old) => {
-        if (s.view !== old.view) this.stage.frameBox(s.view.preset === 'fit' ? this.fitTarget() : this.model.extent, s.view.preset, true);
+        if (s.view !== old.view) this.stage.frameBox(s.view.preset === 'fit' ? this.fitTarget() : this.drawn(), s.view.preset, true);
         if (s.explode !== old.explode) this.syncModel();
+        if (s.explode > 0 !== old.explode > 0) this.stage.frameBox(this.drawn(), 'fit', true);
         if (s.xray !== old.xray) this.syncLook();
         if (s.showGrid !== old.showGrid) this.floor.setGridVisible(s.showGrid);
         if (s.measuring !== old.measuring) this.measured = null;
@@ -124,7 +125,11 @@ export class Viewport {
 
   private fitTarget(): Box3 {
     const chosen = selectedComponents(useProject.getState());
-    return chosen.length > 0 ? mergeBoxes(chosen.map(componentBounds)) : this.model.extent;
+    return chosen.length > 0 && useUi.getState().explode === 0 ? mergeBoxes(chosen.map(componentBounds)) : this.drawn();
+  }
+
+  private drawn(): Box3 {
+    return this.model.drawnExtent(useProject.getState().project.components, useUi.getState().explode);
   }
 
   private syncAll(): void {

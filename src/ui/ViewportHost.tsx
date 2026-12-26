@@ -3,7 +3,7 @@ import { useDerived } from '../state/derived';
 import { useProject } from '../state/project';
 import { useUi } from '../state/ui';
 import { Viewport } from '../viewer/viewport';
-import { setViewport } from './actions';
+import { removeSelection, setViewport } from './actions';
 import { Icon, type IconName } from './controls/Icon';
 import { useDark } from './hooks';
 
@@ -11,6 +11,19 @@ function ToolButton({ icon, label, on, onClick }: { icon: IconName; label: strin
   return (
     <button type="button" className="tool" aria-label={label} title={label} aria-pressed={on} onClick={onClick}>
       <Icon name={icon} />
+    </button>
+  );
+}
+
+/** Shortcut next to the view cube, shown only while something is selected. */
+function RemoveButton(): JSX.Element | null {
+  const count = useProject((s) => s.selection.length);
+  const name = useProject((s) => (s.selection.length === 1 ? s.project.components.find((c) => c.id === s.selection[0])?.name : undefined));
+  if (count === 0) return null;
+  const label = name ? `Ta bort ${name}` : `Ta bort ${count} delar`;
+  return (
+    <button type="button" className="tool danger view-remove" aria-label={label} title={label} onClick={removeSelection}>
+      <Icon name="trash" />
     </button>
   );
 }
@@ -83,6 +96,7 @@ export function ViewportHost(): JSX.Element {
       <div className="labels" ref={labels} />
       <div className="readout" ref={readout} hidden />
       <div className="cube" ref={cube} role="group" aria-label="Välj vy" />
+      <RemoveButton />
       <ViewTools />
       {pending > 0 && <p className="busy" role="status">Räknar ut {pending} {pending === 1 ? 'del' : 'delar'}</p>}
       {empty && !problem && (

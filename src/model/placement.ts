@@ -66,7 +66,7 @@ export function placeNew(item: CatalogItem, components: Component[], selection: 
       if (!post) return one(at(fresh, besideAll(components)));
       // Flat against the back of the post, clip pointing backwards.
       const z = post.position[2] + post.params.length * 0.5;
-      return one(at(fresh, [post.position[0], post.position[1] + post.params.depth / 2, z], [-90, 0, 90]));
+      return one(at(fresh, [post.position[0], post.position[1] + post.params.depth / 2, z], [0, -90, -90]));
     }
   }
 }
@@ -154,6 +154,7 @@ function placeBracket<T extends ComponentOf<'bracket'> | ComponentOf<'brace'>>(c
 
 /** Feet come in fours, and the whole stand is lifted onto them. */
 function placeFeet(foot: ComponentOf<'foot'>, item: CatalogItem, components: Component[], plates: Platform[]): Generated {
+  if (components.some((c) => c.type === 'foot')) return { components, added: [], reason: 'Stället har redan fötter. Duplicera en av dem om du vill ha fler.' };
   const base = plates[0];
   const onFloor = base && Math.abs(base.position[2] - Math.min(...components.map((c) => c.position[2]))) < 1;
   if (!base || !onFloor) return { components: [...components, at(foot, besideAll(components))], added: [foot.id] };

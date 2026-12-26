@@ -58,6 +58,8 @@ export class MaterialSet {
   readonly post = this.make();
   readonly accent = this.make();
   readonly custom = new Map<string, MeshStandardMaterial>();
+  /** Tinted twin of each material, for the selected parts. */
+  private readonly selected = new Map<MeshStandardMaterial, MeshStandardMaterial>();
   readonly edge = new LineBasicMaterial({ color: 0x16302b, transparent: true, opacity: 0.35 });
   readonly edgeSelected = new LineBasicMaterial({ color: 0x2146c7 });
   readonly edgeHover = new LineBasicMaterial({ color: 0x2146c7, transparent: true, opacity: 0.55 });
@@ -75,7 +77,13 @@ export class MaterialSet {
     this.pattern.wood.value = a.finish === 'wood' ? 1 : 0;
     this.pattern.layers.value = a.showLayers ? 1 : 0;
     const opacity = xray ? Math.min(0.28, a.opacity) : a.opacity;
-    const set = (m: MeshStandardMaterial, color: string, alpha: number): void => {
+    const set = (m: MeshStandardMaterial, color: string, alpha: number, twin = true): void => {
+      if (twin) {
+        const t = this.tinted(m);
+        set(t, color, alpha, false);
+        t.emissive.set(dark ? '#4d6bff' : '#2146c7');
+        t.emissiveIntensity = dark ? 0.5 : 0.35;
+      }
       m.color.set(color);
       m.roughness = f.roughness;
       m.metalness = f.metalness;
@@ -98,6 +106,20 @@ export class MaterialSet {
     this.edge.opacity = dark ? 0.28 : 0.4;
     this.edgeSelected.color.set(dark ? '#8fa8ff' : '#2146c7');
     this.edgeHover.color.set(dark ? '#8fa8ff' : '#2146c7');
+  }
+
+  tinted(m: MeshStandardMaterial): MeshStandardMaterial {
+    let t = this.selected.get(m);
+    if (!t) {
+      t = this.make();
+      t.color.copy(m.color);
+      t.roughness = m.roughness;
+      t.metalness = m.metalness;
+      t.emissive.set('#2146c7');
+      t.emissiveIntensity = 0.35;
+      this.selected.set(m, t);
+    }
+    return t;
   }
 
   for(c: Component | null): MeshStandardMaterial {

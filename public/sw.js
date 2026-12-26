@@ -6,6 +6,8 @@
  */
 const CACHE = 'plant-stand-designer-v1';
 const PAGE = './';
+/** The same file is requested in several ways (preload, module, fetch). */
+const ANY = { ignoreVary: true };
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.add(PAGE)).then(() => self.skipWaiting()));
@@ -25,7 +27,7 @@ async function page(request) {
   try {
     const fresh = await fetch(request);
     if (fresh.ok) {
-      const old = await cache.match(PAGE);
+      const old = await cache.match(PAGE, ANY);
       const before = old ? await old.clone().text() : '';
       const now = await fresh.clone().text();
       await cache.put(PAGE, fresh.clone());
@@ -34,7 +36,7 @@ async function page(request) {
     }
     return fresh;
   } catch (error) {
-    const saved = await cache.match(PAGE);
+    const saved = await cache.match(PAGE, ANY);
     if (saved) return saved;
     throw error;
   }
@@ -51,7 +53,7 @@ async function prune(cache, html) {
 
 async function asset(request) {
   const cache = await caches.open(CACHE);
-  const saved = await cache.match(request);
+  const saved = await cache.match(request, ANY);
   if (saved) return saved;
   const fresh = await fetch(request);
   if (fresh.ok) await cache.put(request, fresh.clone());
@@ -68,7 +70,7 @@ self.addEventListener('message', (event) => {
         urls
           .filter((u) => typeof u === 'string' && u.startsWith(self.registration.scope) && !u.endsWith('/sw.js'))
           .map(async (u) => {
-            if (!(await cache.match(u))) await cache.add(u).catch(() => undefined);
+            if (!(await cache.match(u, ANY))) await cache.add(u).catch(() => undefined);
           }),
       ),
     ),

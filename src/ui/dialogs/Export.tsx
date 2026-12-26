@@ -37,6 +37,7 @@ function PartRow({ g, placed }: { g: PrintGroup; placed: boolean }): JSX.Element
       <div>
         <strong>{g.items.length > 1 ? g.name.replace(/ \d+(?=,|$)/, '') : g.name}</strong>
         <span>{num(x)} × {num(y)} × {num(z)} mm, {grams(g.estimate.grams)}, {duration(g.estimate.minutes)} styck</span>
+        {g.items.length > 1 && !g.connector && <span>För {g.items.map((i) => i.name).join(', ')}</span>}
         <span>{PRINT_NOTES[g.part.note]}</span>
         {!g.fitsBed && <span className="alert">Får inte plats på skrivbädden.</span>}
         {!g.part.report.closed && <span className="alert">Ytan är inte helt sluten. Ändra måtten lite och försök igen.</span>}

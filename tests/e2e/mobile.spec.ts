@@ -21,6 +21,12 @@ test('tap to select, edit a dimension and add a part', async ({ page }) => {
   const errors = await openApp(page);
   await page.touchscreen.tap(...(await screenOf(page, [101, -116, 90])));
   await expect(page.locator('.dock')).toContainText('Markerat');
+  // The bin next to the cube removes the selected part, and can be undone.
+  await page.getByRole('button', { name: 'Ta bort Stolpe 2' }).tap();
+  expect((await project(page)).components.some((c) => c.name === 'Stolpe 2')).toBe(false);
+  await expect(page.locator('.view-remove')).toHaveCount(0);
+  await page.locator('.toast').getByRole('button', { name: 'Ångra' }).tap();
+  expect((await project(page)).components.some((c) => c.name === 'Stolpe 2')).toBe(true);
   await page.locator('.dock').getByRole('button', { name: /Markerat/ }).click();
   await setNumber(page, 'Bredd', '34');
   expect((await component(page, 'Stolpe 2')).params).toMatchObject({ width: 34 });
