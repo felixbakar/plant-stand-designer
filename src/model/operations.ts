@@ -211,7 +211,14 @@ const occupied = (components: Component[], p: Post): boolean =>
       c.position[2] + c.params.length > p.position[2] + 5,
   );
 
-export type Generated = { components: Component[]; added: string[]; reason?: string };
+export type Generated = {
+  components: Component[];
+  added: string[];
+  /** Why nothing was added. */
+  reason?: string;
+  /** Something the user did not ask for in so many words. */
+  note?: string;
+};
 
 const append = (components: Component[], fresh: Component[]): Generated => {
   const named = numbered(fresh, components);
@@ -233,7 +240,8 @@ export function addCentrePost(components: Component[], plateId: string): Generat
   if (!plate || !isPlatform(plate)) return { components, added: [], reason: 'Markera en plattform först.' };
   const lower = plateBelow(components, plate);
   if (!lower) return { components, added: [], reason: 'Det finns ingen plattform under som stolpen kan stå på.' };
-  const post = centrePost(lower, plate, profileBelow(components, lower, plate));
+  const under = components.filter(isPost).filter((p) => Math.abs(p.position[2] + p.params.length - plate.position[2]) < 1);
+  const post = centrePost(lower, plate, profileBelow(components, lower, plate), under);
   return occupied(components, post) ? { components, added: [], reason: 'Det står redan en stolpe i mitten.' } : append(components, [post]);
 }
 

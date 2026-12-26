@@ -38,7 +38,7 @@ test('the L-shaped tray replaces three bottom plates', async ({ page }) => {
   await page.getByRole('radio', { name: /Två armar/ }).click();
   await page.getByRole('button', { name: 'Skapa projekt' }).click();
   await ready(page);
-  await page.locator('.tile', { hasText: 'L-botten' }).click();
+  await page.locator('.tile', { hasText: 'L-botten med droppkant' }).click();
   await ready(page);
   await expect(page.locator('.toast')).toContainText('utbytta mot en');
   expect((await component(page, 'L-botten med droppkant 1')).params).toMatchObject({ shape: 'l', width: 480, sideArm: 240 });

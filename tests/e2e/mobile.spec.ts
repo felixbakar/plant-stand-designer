@@ -108,3 +108,18 @@ test('the check straightens all crooked posts and labels stay apart', async ({ p
   expect((await component(page, 'Stolpe 2')).position).toEqual([101, -101, 18]);
   await expect(page.getByRole('button', { name: /^Räta upp stolp/ })).toHaveCount(0);
 });
+
+test('an L-shaped shelf is added on top of the L-shaped base', async ({ page }) => {
+  await openApp(page);
+  await page.evaluate(() => {
+    const s = window.__stand!.project.getState();
+    s.remove(s.project.components.map((c) => c.id));
+  });
+  for (const name of ['L-botten med droppkant', 'L-formad plattform']) {
+    await page.locator('.dock button').first().tap();
+    await page.locator('.tile', { hasText: name }).tap();
+  }
+  await expect(page.locator('.toast').last()).toContainText('6 nya stolpar');
+  await ready(page);
+  expect((await component(page, 'L-formad plattform 1')).params).toMatchObject({ shape: 'l', width: 480, sideArm: 240, lip: 0 });
+});

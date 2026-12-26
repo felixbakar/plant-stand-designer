@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.9.0
+
+- L-shaped shelf in the library. It copies the size of the L-shaped base, takes
+  the place of a selected shelf and gets posts in the corners that lack one.
+
 ## 1.8.0
 
 - A post that is made thicker grows inwards from the edge of its plate instead

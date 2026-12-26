@@ -1,10 +1,12 @@
-import { add, type Vec3 } from '../core/math';
+import { add, boxesOverlap, poseMatrix, round, transformBox, type Box3, type Vec3 } from '../core/math';
 import type { Component, ComponentOf } from '../core/types';
 import type { CatalogItem } from '../library/types';
+import { componentBounds } from '../library/bounds';
 import { couplingHub } from '../library/couplings';
-import { cornerSigns, onPlate, plateArea } from '../library/plateShape';
-import { fromCatalog } from './factory';
+import { cornerSigns, onPlate, plateArea, plateRects } from '../library/plateShape';
+import { createComponent, fromCatalog, nextName } from './factory';
 import { cornerOffsets, highBeamZ, beamBetween, onPlatform, topOf } from './generators';
+import { insidePlates } from './insidePlate';
 import { addWallBrackets, isPlatform, isPost, levelsOf, plateBelow, withParam, type Generated } from './operations';
 
 type Platform = ComponentOf<'platform'>;
@@ -30,6 +32,7 @@ export function placeNew(item: CatalogItem, components: Component[], selection: 
   const one = (c: Component): Generated => ({ components: [...components, c], added: [c.id] });
   switch (fresh.type) {
     case 'platform':
+      if (fresh.params.shape === 'l' && fresh.params.lip === 0) return placeShelfL(fresh, components, selected, plates);
       return fresh.params.lip > 0 && fresh.params.drainage === 'none' ? placeBase(fresh, components, plates) : one(placePlatform(fresh, components));
     case 'post':
       return one(placePost(fresh, components, selected, plates));
@@ -81,6 +84,69 @@ function placePlatform(p: Platform, components: Component[]): Platform {
   const base = top.plates[0];
   const last = levels.length > 1 ? levels[levels.length - 2].gap : null;
   return at(p, [base.position[0], base.position[1], topOf(base) + (last ?? 200)], base.rotation);
+}
+
+/** A post this close to a corner already holds it up. */
+const HELD = 45;
+
+function overlapsPlate(p: Platform, box: Box3): boolean {
+  const m = poseMatrix(p.position, p.rotation);
+  return plateRects(p.params).some((r) => boxesOverlap(transformBox(m, { min: [r[0], r[2], 0], max: [r[1], r[3], p.params.thickness] }), box, 0.5));
+}
+
+/**
+ * An L-shaped shelf copies the L that the stand is built on. It takes the place
+ * of a selected shelf, or becomes a new level on top. Corners without a post
+ * get one that reaches down to the nearest plate.
+ */
+function placeShelfL(shelf: Platform, components: Component[], selected: Component | undefined, plates: Platform[]): Generated {
+  const guide = selected && isPlatform(selected) && selected.params.shape === 'l' ? selected : plates.find((p) => p.params.shape === 'l');
+  const old = guide && selected && isPlatform(selected) && selected.params.shape === 'rect' && selected.position[2] > topOf(guide) ? selected : null;
+  let plate = placePlatform(shelf, components);
+  if (guide) {
+    const { width, depth, sideArm, backArm, notchCorner, cornerRadius } = guide.params;
+    const thickness = old ? old.params.thickness : shelf.params.thickness;
+    plate = { ...plate, position: [guide.position[0], guide.position[1], old ? old.position[2] : plate.position[2]], rotation: guide.rotation, params: { ...plate.params, width, depth, sideArm, backArm, notchCorner, cornerRadius, thickness } };
+  }
+  const levels = levelsOf(components);
+  if (!guide && levels.length > 0) {
+    const s = spanL(levels[levels.length - 1].plates);
+    plate = { ...plate, position: [s.position[0], s.position[1], plate.position[2]], rotation: [0, 0, 0], params: { ...plate.params, ...s.params } };
+  }
+  const rest = old ? components.filter((c) => c !== old) : components;
+  const list: Component[] = [...rest, plate];
+  const below = plates.filter((p) => p !== old && topOf(p) < plate.position[2] - 20).sort((a, b) => topOf(b) - topOf(a));
+  const posts = components.filter(isPost);
+  const model = posts.find((p) => Math.abs(p.position[2] + p.params.length - (old ?? below[0] ?? plate).position[2]) < 1) ?? posts[0];
+  const profile = { width: model?.params.width ?? 30, depth: model?.params.depth ?? 30 };
+  const floor = Math.min(...plates.map((p) => p.position[2]));
+  let added = 0;
+  for (const [x, y] of below.length > 0 ? cornerOffsets(plate.params, profile) : []) {
+    let [px, py] = onPlatform(plate, x, y);
+    const close = posts.filter((p) => Math.hypot(p.position[0] - px, p.position[1] - py) < HELD);
+    if (close.some((p) => Math.abs(p.position[2] + p.params.length - plate.position[2]) < 1)) continue;
+    // Straight above the post of the level below, so that the two are joined.
+    if (close.length > 0) [px, py] = close[0].position;
+    const base = below.find((p) => {
+      const a = (-p.rotation[2] * Math.PI) / 180;
+      const [dx, dy] = [px - p.position[0], py - p.position[1]];
+      return onPlate(p.params, dx * Math.cos(a) - dy * Math.sin(a), dx * Math.sin(a) + dy * Math.cos(a));
+    });
+    // Without a plate underneath it stands on the floor.
+    const z = base ? topOf(base) : floor;
+    const length = plate.position[2] - z;
+    // Long posts have to be thicker not to buckle.
+    const side = Math.max(profile.width, Math.ceil(length / 15));
+    const post = createComponent('post', { name: nextName('Stolpe', list), position: [round(px, 4), round(py, 4), z], rotation: [0, 0, plate.rotation[2]], params: { width: side, depth: Math.max(profile.depth, side), length } });
+    const placed = { ...post, position: insidePlates(post, list) } as Component;
+    // Half over the edge of a lower plate it would cut through that plate.
+    const box = componentBounds(placed);
+    if (plates.some((p) => p !== old && overlapsPlate(p, box))) continue;
+    list.push(placed);
+    added++;
+  }
+  const what = old ? `${old.name} är utbytt mot en L-form` : 'L-formad plattform tillagd';
+  return { components: list, added: [plate.id], note: added > 0 ? `${what} med ${added} ${added === 1 ? 'ny stolpe' : 'nya stolpar'}` : what };
 }
 
 /**

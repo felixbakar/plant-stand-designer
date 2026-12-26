@@ -2,7 +2,7 @@ import type { Vec3 } from '../core/math';
 import type { BeamParams, Component, ComponentOf, PlatformParams, PostParams } from '../core/types';
 import { DEFINITIONS } from '../library/definitions';
 import { engagement } from '../connections/builder';
-import { plateArea, plateCorners } from '../library/plateShape';
+import { plateArea, plateCorners, plateRects } from '../library/plateShape';
 import { createComponent } from './factory';
 
 type Platform = ComponentOf<'platform'>;
@@ -41,9 +41,20 @@ export function cornerPosts(lower: Platform, upper: Platform, profile: Partial<P
   return cornerOffsets(ref.params, size).map(([x, y]) => postBetween(lower, upper, onPlatform(ref, x, y), profile));
 }
 
-export function centrePost(lower: Platform, upper: Platform, profile: Partial<PostParams> = {}): Post {
+/**
+ * Post in the middle of a plate. On an L-shape it goes to the middle of an arm
+ * or the corner between them, whichever is farthest from the posts there are.
+ */
+export function centrePost(lower: Platform, upper: Platform, profile: Partial<PostParams> = {}, posts: Post[] = []): Post {
   const ref = smaller(lower, upper);
-  return postBetween(lower, upper, onPlatform(ref, 0, 0), profile);
+  const rects = plateRects(ref.params);
+  const spots = rects.length === 1 ? [[0, 0]] : rects.flatMap(([x0, x1, y0, y1]) => [0.5, 0.25, 0.75].map((t) => (x1 - x0 > y1 - y0 ? [x0 + (x1 - x0) * t, (y0 + y1) / 2] : [(x0 + x1) / 2, y0 + (y1 - y0) * t])));
+  const free = ([x, y]: number[]): number => {
+    const [wx, wy] = onPlatform(ref, x, y);
+    return Math.min(1e6, ...posts.map((p) => Math.hypot(p.position[0] - wx, p.position[1] - wy)));
+  };
+  const [x, y] = spots.reduce((a, b) => (free(b) > free(a) + 1 ? b : a));
+  return postBetween(lower, upper, onPlatform(ref, x, y), profile);
 }
 
 /** Beam between the facing sides of two upright posts that share an axis line. */
