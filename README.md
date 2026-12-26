@@ -115,10 +115,10 @@ The app is a single page without client-side routes and needs no server rules.
 
 `.github/workflows/deploy.yml` runs on every push to `main`:
 
-1. Install, type check and run the unit tests.
-2. Build for production.
-3. Run the browser tests on that build in Chromium and WebKit.
-4. Upload `dist/` and publish it.
+1. Install, type check, run the unit tests and build for production.
+2. Run the browser tests on that build, in parallel, in Chromium and WebKit.
+3. Publish `dist/`.
+4. Test the public address.
 
 A failing step stops the publishing, so the live page always shows the latest
 version that passed. The repository setting *Pages → Source* must be *GitHub
