@@ -1,0 +1,126 @@
+import { create } from 'zustand';
+import { buildAssembly } from '../connections/assembly';
+import type { Assembly } from '../connections/types';
+import type { Project } from '../core/types';
+import { groupItems, listItems, type Item, type PrintGroup } from '../export/inventory';
+import { buildSpecification, type Specification } from '../export/specification';
+import type { BuiltPart } from '../geometry/build';
+import { assemblyRequests, type KeyedRequest } from '../geometry/requests';
+import { GeometryClient } from '../geometry/worker/client';
+import { analyse } from '../structure/analyse';
+import { estimatePart } from '../structure/estimate';
+import { MATERIALS } from '../structure/materials';
+import type { Analysis } from '../structure/types';
+import { useProject } from './project';
+
+export interface DerivedState {
+  assembly: Assembly;
+  /** Finished geometry by component or connector id. May lag behind the project. */
+  parts: Map<string, BuiltPart[]>;
+  /** Number of parts still being generated. */
+  pending: number;
+  /** Ids whose geometry could not be generated. */
+  failed: string[];
+  analysis: Analysis;
+}
+
+const EMPTY: Assembly = { connections: [], features: new Map(), connectors: [] };
+
+export const useDerived = create<DerivedState>()(() => {
+  const project = useProject.getState().project;
+  return { assembly: EMPTY, parts: new Map(), pending: 0, failed: [], analysis: analyse(project, EMPTY) };
+});
+
+let client: GeometryClient | null = null;
+let requests = new Map<string, KeyedRequest>();
+let scheduled = 0;
+
+/** Rebuilds everything that follows from the project. Runs at most once per frame. */
+function refresh(): void {
+  scheduled = 0;
+  const { project } = useProject.getState();
+  const assembly = buildAssembly(project);
+  requests = assemblyRequests(project, assembly);
+  const pending = client?.want(requests.values()) ?? 0;
+  useDerived.setState({ assembly, pending });
+  collect();
+}
+
+/** Picks up finished geometry and updates weights and checks. */
+function collect(): void {
+  if (!client) return;
+  const old = useDerived.getState().parts;
+  const parts = new Map<string, BuiltPart[]>();
+  const failed: string[] = [];
+  let pending = 0;
+  for (const [id, r] of requests) {
+    const hit = client.get(r.key);
+    if (hit) parts.set(id, hit);
+    else {
+      if (client.error(r.key)) failed.push(id);
+      else pending++;
+      // Keep showing the previous shape until the new one is ready.
+      const previous = old.get(id);
+      if (previous) parts.set(id, previous);
+    }
+  }
+  const { project } = useProject.getState();
+  const { assembly } = useDerived.getState();
+  useDerived.setState({ parts, pending, failed, analysis: analyse(project, assembly, weights(project, parts)) });
+}
+
+function weights(project: Project, parts: Map<string, BuiltPart[]>): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const c of project.components) {
+    const list = parts.get(c.id);
+    if (!list) continue;
+    const m = MATERIALS[c.material ?? project.material];
+    out.set(c.id, list.reduce((s, p) => s + estimatePart(p, project.printer, m).grams, 0) / 1000);
+  }
+  return out;
+}
+
+/** Starts the background geometry work. Call once from the app. */
+export function startDerived(): void {
+  if (client) return;
+  client = new GeometryClient(() => collect());
+  let last = useProject.getState().project;
+  useProject.subscribe((s) => {
+    const p = s.project;
+    const same = p === last || (p.components === last.components && p.joints === last.joints && p.defaultJoint === last.defaultJoint && p.printer === last.printer && p.material === last.material && p.environment === last.environment);
+    last = p;
+    if (!same && scheduled === 0) scheduled = requestAnimationFrame(refresh);
+  });
+  refresh();
+}
+
+/** Resolves when every part has been generated. Exports wait for this. */
+export function whenReady(): Promise<void> {
+  if (scheduled !== 0) {
+    cancelAnimationFrame(scheduled);
+    refresh();
+  }
+  if (useDerived.getState().pending === 0) return Promise.resolve();
+  return new Promise((resolve) => {
+    const stop = useDerived.subscribe((s) => {
+      if (s.pending > 0) return;
+      stop();
+      resolve();
+    });
+  });
+}
+
+export interface Production {
+  items: Item[];
+  groups: PrintGroup[];
+  specification: Specification;
+}
+
+/** Everything the exports need, computed from the current geometry. */
+export function production(): Production {
+  const { project } = useProject.getState();
+  const { assembly, parts, analysis } = useDerived.getState();
+  const items = listItems(project, assembly, parts);
+  const groups = groupItems(items, project);
+  return { items, groups, specification: buildSpecification(project, assembly, groups, analysis) };
+}

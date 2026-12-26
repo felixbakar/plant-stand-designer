@@ -177,3 +177,14 @@ export function boxesOverlap(a: Box3, b: Box3, margin = 0): boolean {
   }
   return true;
 }
+
+/** Euler angles (degrees, Rz * Ry * Rx) of a rotation matrix. */
+export function matrixRotation(m: Mat4): Vec3 {
+  const deg = (r: number): number => round((r * 180) / Math.PI, 4);
+  const sy = -m[8];
+  if (Math.abs(sy) > 0.999999) {
+    // Looking straight along Z: only the sum of X and Z rotation is defined.
+    return [0, deg(Math.asin(Math.max(-1, Math.min(1, sy)))), deg(Math.atan2(-m[1], m[5]))];
+  }
+  return [deg(Math.atan2(m[9], m[10])), deg(Math.asin(sy)), deg(Math.atan2(m[4], m[0]))];
+}

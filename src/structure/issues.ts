@@ -1,0 +1,199 @@
+import { boxesOverlap, poseMatrix, transformBox, type Box3 } from '../core/math';
+import type { Component, ComponentOf, Project } from '../core/types';
+import type { Assembly } from '../connections/types';
+import { definitionOf } from '../library/definitions';
+import { engagement } from '../connections/builder';
+import type { LoadPath } from './loadPath';
+import { MATERIALS } from './materials';
+import type { Analysis, Issue, Severity } from './types';
+
+const mm = (v: number): string => `${Math.round(v)} mm`;
+const kg = (n: number): string => `${(n / 9.81).toFixed(1).replace('.', ',')} kg`;
+
+/** Turns the calculated figures into findings that a person can act on. */
+export function findIssues(project: Project, assembly: Assembly, path: LoadPath, a: Analysis): Issue[] {
+  const issues: Issue[] = [];
+  const byId = new Map(project.components.map((c) => [c.id, c]));
+  const push = (
+    severity: Severity, kind: string, ids: string[], title: string, detail: string, fix?: Issue['fix'],
+  ): void => void issues.push({ id: `${kind}:${ids.join(',')}`, severity, title, detail, components: ids, fix });
+
+  supportIssues(project, path, a, byId, push);
+  strengthIssues(a, byId, push);
+  stabilityIssues(project, assembly, a, push);
+  environmentIssues(project, push);
+  jointIssues(assembly, byId, push);
+  looseAccessories(project.components, assembly, push);
+  overlapIssues(project.components, assembly, push);
+
+  const rank: Record<Severity, number> = { error: 0, warning: 1, info: 2 };
+  return issues.sort((x, y) => rank[x.severity] - rank[y.severity]);
+}
+
+type Push = (severity: Severity, kind: string, ids: string[], title: string, detail: string, fix?: Issue['fix']) => void;
+
+function supportIssues(project: Project, path: LoadPath, a: Analysis, byId: Map<string, Component>, push: Push): void {
+  const plateBelow = (p: ComponentOf<'platform'>): boolean =>
+    project.components.some((c) => c.type === 'platform' && c.id !== p.id && c.position[2] + c.params.thickness < p.position[2] - 20);
+
+  for (const check of a.platforms) {
+    if (check.onGround) continue;
+    const c = byId.get(check.id) as ComponentOf<'platform'>;
+    const canPost = plateBelow(c);
+    const posts: Issue['fix'] = canPost ? { label: 'Lägg till hörnstolpar', action: { type: 'corner-posts', platform: c.id } } : undefined;
+    if (check.supports.length === 0) {
+      push('error', 'floating-plate', [c.id], `${c.name} svävar`, 'Inget håller upp plattan. Den behöver stolpar, reglar eller fästen.', posts);
+      continue;
+    }
+    if (check.supports.length < 3) {
+      push('error', 'few-supports', [c.id], `${c.name} har bara ${check.supports.length} stöd`, 'En platta behöver minst tre stöd som inte ligger på rad för att inte tippa.', posts);
+      continue;
+    }
+    const lifting = check.supports.filter((s) => s.force < -0.5);
+    if (lifting.length > 0) {
+      push('error', 'uplift', [c.id], `${c.name} vill tippa`, `Tyngden ligger utanför stöden, så ${lifting.length === 1 ? 'ett stöd' : `${lifting.length} stöd`} måste hålla emot uppåt med ${kg(-Math.min(...lifting.map((s) => s.force)))}.`, posts);
+    } else if (check.overhang > 0.3 * Math.min(c.params.width, c.params.depth)) {
+      push('warning', 'overhang', [c.id], `${c.name} sticker ut ${mm(check.overhang)}`, 'Kanten utanför stolparna bär dåligt. Flytta ut stolparna eller lägg till stöd.', posts);
+    }
+  }
+  for (const id of path.floating) {
+    const c = byId.get(id)!;
+    if (c.type === 'platform') continue;
+    // Accessories are judged by their screws instead, see looseAccessories.
+    if (ACCESSORIES.has(c.type)) continue;
+    push('warning', 'floating', [id], `${c.name} hänger löst`, c.type === 'beam' ? 'Regelns ändar når inte fram till någon stolpe eller koppling.' : 'Delen står inte på golvet och vilar inte på någon annan del.', { label: 'Visa delen', action: { type: 'select', ids: [id] } });
+  }
+}
+
+function strengthIssues(a: Analysis, byId: Map<string, Component>, push: Push): void {
+  for (const check of a.platforms) {
+    if (check.onGround || check.supports.length < 3) continue;
+    const c = byId.get(check.id) as ComponentOf<'platform'>;
+    const span = Math.max(check.spanX, check.spanY);
+    const limit = Math.max(span, 1) / 200;
+    const factor = Math.max(check.utilisation, Math.sqrt(check.deflectionLater / limit));
+    const thicker = Math.min(60, Math.ceil(c.params.thickness * Math.min(2.2, Math.max(1.15, Math.cbrt(Math.max(check.utilisation, check.deflectionLater / limit)) * 1.08))));
+    const fix: Issue['fix'] =
+      thicker > c.params.thickness
+        ? { label: `Gör plattan ${thicker} mm tjock`, action: { type: 'thicken', platform: c.id, thickness: thicker } }
+        : { label: 'Lägg till mittstolpe', action: { type: 'centre-post', platform: c.id } };
+    if (check.utilisation > 1) {
+      push('error', 'plate-stress', [c.id], `${c.name} är överbelastad`, `Spänningen är ${(check.utilisation * 100).toFixed(0)} % av vad materialet klarar i längden.`, fix);
+    } else if (factor > 1) {
+      push('warning', 'plate-sag', [c.id], `${c.name} kommer att svikta`, `Beräknad nedböjning ${check.deflection.toFixed(1).replace('.', ',')} mm från början och ${check.deflectionLater.toFixed(1).replace('.', ',')} mm efter några år.`, fix);
+    }
+    if (span > 330) {
+      push('warning', 'long-span', [c.id], `Långt fritt spann på ${c.name}`, `${mm(span)} mellan stöden. En mittstolpe halverar spannet.`, { label: 'Lägg till mittstolpe', action: { type: 'centre-post', platform: c.id } });
+    }
+  }
+  for (const check of a.posts) {
+    const c = byId.get(check.id) as ComponentOf<'post'>;
+    if (check.utilisation > 0.8) {
+      const need = Math.ceil(Math.min(c.params.width, c.params.depth) * Math.max(1.12, check.utilisation ** 0.25 * 1.08));
+      push(check.utilisation > 1 ? 'error' : 'warning', 'post', [c.id], `${c.name} är för klen`, `Bär ${kg(check.force)} men klarar ungefär ${kg(check.force / check.utilisation)} i längden.`, { label: `Gör stolpen ${need} mm`, action: { type: 'resize-post', post: c.id, width: need } });
+    }
+    const slender = c.params.length / Math.min(c.params.width, c.params.depth);
+    if (slender > 16) push('warning', 'slender', [c.id], `${c.name} är lång och smal`, `Den är ${slender.toFixed(0)} gånger längre än den är bred och kan bukta ut. Håll dig under 16.`, { label: `Gör stolpen ${Math.ceil(c.params.length / 15)} mm`, action: { type: 'resize-post', post: c.id, width: Math.ceil(c.params.length / 15) } });
+  }
+  for (const check of a.beams) {
+    if (check.utilisation <= 0.9) continue;
+    const c = byId.get(check.id)!;
+    push(check.utilisation > 1.1 ? 'error' : 'warning', 'beam', [c.id], `${c.name} böjs för mycket`, `Belastad till ${(check.utilisation * 100).toFixed(0)} % av vad materialet klarar. En högre regel hjälper mest.`);
+  }
+}
+
+function stabilityIssues(project: Project, assembly: Assembly, a: Analysis, push: Push): void {
+  const s = a.stability;
+  if (!s || a.plantLoad + a.selfWeight === 0) return;
+  if (s.tipAngle < 5) {
+    push('error', 'tipping', [], 'Stället välter lätt', `Det räcker med ${Math.max(0, s.tipAngle).toFixed(0)}° lutning. Bredda foten eller flytta de tunga växterna längst ner.`);
+  } else if (s.tipAngle < 12) {
+    push('warning', 'tipping', [], 'Fäst stället i väggen', `Det välter vid ${s.tipAngle.toFixed(0)}° lutning eller när någon drar med ${kg(s.tipForce)} högst upp.`);
+  } else if (s.height > 4 * s.baseWidth) {
+    push('warning', 'tall', [], 'Högt och smalt', `Höjden är ${(s.height / s.baseWidth).toFixed(1).replace('.', ',')} gånger basens bredd. Fäst stället i väggen.`);
+  }
+
+  // Racking: every storey with posts needs something stiff in both directions.
+  const storeys = assembly.connections.filter((r) => r.connection.kind === 'stack' || r.connection.kind === 'post-platform').length;
+  if (storeys < 4) return;
+  const braces = { x: false, y: false };
+  for (const c of project.components) {
+    if (c.type !== 'beam' && c.type !== 'bracket' && c.type !== 'brace') continue;
+    const quarter = Math.abs(Math.round(c.rotation[2] / 90)) % 2 === 1;
+    braces[quarter ? 'y' : 'x'] = true;
+  }
+  const missing = (['x', 'y'] as const).filter((k) => !braces[k]);
+  if (missing.length > 0) {
+    const axis = missing[0];
+    push('info', 'racking', [], 'Kan gunga i sidled', `${missing.length === 2 ? 'Inget stagar stolparna' : axis === 'x' ? 'Inget stagar åt höger och vänster' : 'Inget stagar framåt och bakåt'}. Reglar mellan stolparna gör stället stadigare.`, { label: 'Lägg till reglar', action: { type: 'side-beams', axis } });
+  }
+}
+
+function environmentIssues(project: Project, push: Push): void {
+  const m = MATERIALS[project.material];
+  const { temperature, humid } = project.environment;
+  const lamps = project.components.filter((c) => c.type === 'ledMount');
+  const near = lamps.length > 0 ? Math.max(temperature, 45) : temperature;
+  if (near > m.softens - 12) {
+    push('error', 'heat', lamps.map((l) => l.id), `${m.label} blir för mjukt`, `Vid ${near} °C är det nära mjukningspunkten på ${m.softens} °C. ${lamps.length > 0 ? 'LED-profiler blir ofta 40–50 °C varma.' : ''}`.trim(), { label: 'Byt till PETG', action: { type: 'material', material: near > 60 ? 'asa' : 'petg' } });
+  } else if (project.material === 'pla') {
+    push('warning', 'pla-creep', [], 'PLA kryper under ständig last', 'Delarna böjer sig sakta i månader. PETG eller ASA håller formen bättre.', { label: 'Byt till PETG', action: { type: 'material', material: 'petg' } });
+  }
+  if (humid && m.water === 'poor') {
+    push('warning', 'moisture', [], `${m.label} suger åt sig fukt`, 'Materialet blir mjukare och ändrar mått intill blöt jord.', { label: 'Byt till PETG', action: { type: 'material', material: 'petg' } });
+  }
+}
+
+const ACCESSORIES = new Set<Component['type']>(['cableClip', 'ledMount', 'bracket', 'brace', 'foot']);
+
+/** Brackets, clips and feet that do not touch anything they can be screwed to. */
+function looseAccessories(components: Component[], assembly: Assembly, push: Push): void {
+  const wanted = (c: Component): number => (c.type === 'bracket' || c.type === 'brace' ? 2 : 1);
+  for (const c of components) {
+    if (!ACCESSORIES.has(c.type)) continue;
+    const held = assembly.connections.filter((r) => r.connection.kind === 'flange' && r.connection.owner === c.id).length;
+    if (held >= wanted(c)) continue;
+    push('warning', 'unattached', [c.id], held === 0 ? `${c.name} sitter inte fast` : `${c.name} sitter bara fast på ena sidan`, 'Dra den så att skruvytan ligger an mot en stolpe, regel eller platta.', { label: 'Visa delen', action: { type: 'select', ids: [c.id] } });
+  }
+}
+
+/** Joint features that eat into each other. */
+function jointIssues(assembly: Assembly, byId: Map<string, Component>, push: Push): void {
+  for (const r of assembly.connections) {
+    const c = r.connection;
+    if (c.kind !== 'tee') continue;
+    const host = byId.get(c.host);
+    const beam = byId.get(c.bar.id);
+    if (host?.type !== 'post' || beam?.type !== 'beam') continue;
+    const z = c.frame[11] - host.position[2];
+    const half = beam.params.height / 2;
+    const eng = engagement(Math.min(host.params.width, host.params.depth), host.params.length) + 1;
+    const joined = (end: string): boolean =>
+      assembly.connections.some((o) => (o.connection.kind === 'stack' && [o.connection.lower, o.connection.upper].some((e) => e.id === host.id && e.end.id === end)) || (o.connection.kind === 'post-platform' && o.connection.bar.id === host.id && o.connection.bar.end.id === end));
+    if ((joined('top') && z + half > host.params.length - eng) || (joined('bottom') && z - half < eng)) {
+      push('warning', 'crowded', [beam.id, host.id], `${beam.name} sitter för nära stolpens ände`, `Tappen i stolpen och regelns tapp krockar. Flytta regeln minst ${mm(eng + 2)} från plattan.`, { label: 'Visa delarna', action: { type: 'select', ids: [beam.id] } });
+    }
+  }
+}
+
+/** Components that occupy the same space without a joint between them. */
+function overlapIssues(components: Component[], assembly: Assembly, push: Push): void {
+  const joined = new Set<string>();
+  for (const r of assembly.connections) {
+    const m = r.connection.members;
+    for (const a of m) for (const b of m) if (a !== b) joined.add(`${a}|${b}`);
+  }
+  const boxes = components.map((c): Box3 => transformBox(poseMatrix(c.position, c.rotation), definitionOf(c.type).bounds(c.params as never)));
+  // Brackets and clips are mostly empty space; their bounds say little.
+  const solid = (c: Component): boolean => c.type === 'platform' || c.type === 'post' || c.type === 'beam' || c.type === 'spacer' || c.type === 'coupling';
+  const square = (c: Component): boolean => c.rotation.every((r) => Math.abs(r % 90) < 0.01);
+  for (let i = 0; i < components.length; i++) {
+    for (let j = i + 1; j < components.length; j++) {
+      const a = components[i];
+      const b = components[j];
+      if (!solid(a) || !solid(b) || !square(a) || !square(b)) continue;
+      if (joined.has(`${a.id}|${b.id}`) || !boxesOverlap(boxes[i], boxes[j], 1)) continue;
+      push('warning', 'overlap', [a.id, b.id], `${a.name} och ${b.name} krockar`, 'Delarna tar upp samma plats utan att sitta ihop. Flytta den ena.', { label: 'Visa delarna', action: { type: 'select', ids: [a.id, b.id] } });
+    }
+  }
+}

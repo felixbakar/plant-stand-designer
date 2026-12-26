@@ -17,7 +17,7 @@ export const TEMPLATES: Template[] = [
     id: 'three',
     label: 'Tre plan',
     description: 'Tre plattformar rakt ovanför varandra, med stolpar i hörnen.',
-    build: () => tower({ width: 240, depth: 240, levels: LEVELS, beams: ['left', 'right'] }),
+    build: () => tower({ width: 240, depth: 240, levels: LEVELS, beams: ['left', 'right', 'back'] }),
   },
   {
     id: 'steps',

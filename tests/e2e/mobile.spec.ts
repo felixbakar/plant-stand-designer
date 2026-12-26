@@ -1,0 +1,51 @@
+import { expect, test } from 'playwright/test';
+import { component, openApp, project, ready, screenOf, setNumber } from './helpers';
+
+test('the phone layout works without sideways scrolling', async ({ page }) => {
+  const errors = await openApp(page);
+  for (const name of ['Lägg till', 'Projekt', 'Nivåer', 'Kontroll', 'Utseende']) {
+    await page.locator('.dock').getByRole('button', { name }).click();
+    await expect(page.locator('.sheet')).toBeVisible();
+    const wide = await page.evaluate(() =>
+      [...document.querySelectorAll('.sheet *')].filter((e) => e.getBoundingClientRect().right > window.innerWidth + 1 && !e.closest('.table-scroll')).map((e) => e.className),
+    );
+    expect(wide, name).toEqual([]);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(await page.evaluate(() => window.innerWidth));
+  await page.getByRole('button', { name: 'Stäng panelen' }).click();
+  await expect(page.locator('.sheet')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('tap to select, edit a dimension and add a part', async ({ page }) => {
+  const errors = await openApp(page);
+  await page.touchscreen.tap(...(await screenOf(page, [101, -116, 90])));
+  await expect(page.locator('.dock')).toContainText('Markerat');
+  await page.locator('.dock').getByRole('button', { name: /Markerat/ }).click();
+  await setNumber(page, 'Bredd', '34');
+  expect((await component(page, 'Stolpe 2')).params).toMatchObject({ width: 34 });
+  await page.locator('.dock').getByRole('button', { name: 'Lägg till' }).click();
+  await page.getByRole('button', { name: 'Ny våning överst' }).click();
+  expect((await project(page)).components.filter((c) => c.type === 'platform')).toHaveLength(4);
+  await ready(page);
+  expect(errors).toEqual([]);
+});
+
+test('dialogs fit the screen', async ({ page }) => {
+  await openApp(page);
+  const inside = async (): Promise<void> => {
+    const wide = await page.evaluate(() =>
+      [...document.querySelectorAll('dialog *')].filter((e) => e.getBoundingClientRect().right > window.innerWidth + 1 && !e.closest('.table-scroll')).map((e) => `${e.tagName}.${e.className}`),
+    );
+    expect(wide).toEqual([]);
+    await page.getByRole('button', { name: 'Stäng' }).click();
+  };
+  await page.getByRole('button', { name: 'Exportera' }).click();
+  await expect(page.locator('.print-part').first()).toBeVisible();
+  await inside();
+  await page.getByRole('button', { name: 'Inställningar' }).click();
+  await inside();
+  await page.locator('.project-button').click();
+  await expect(page.locator('.project')).toHaveCount(1);
+  await inside();
+});

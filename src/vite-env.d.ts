@@ -10,6 +10,10 @@ interface ImportMeta {
 }
 
 declare module '*.css';
+declare module '*.webp' {
+  const url: string;
+  export default url;
+}
 declare module '*.woff' {
   const url: string;
   export default url;

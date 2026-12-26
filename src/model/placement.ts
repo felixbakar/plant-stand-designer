@@ -1,0 +1,214 @@
+import { add, type Vec3 } from '../core/math';
+import type { Component, ComponentOf } from '../core/types';
+import type { CatalogItem } from '../library/types';
+import { couplingHub } from '../library/couplings';
+import { fromCatalog } from './factory';
+import { cornerOffsets, highBeamZ, beamBetween, onPlatform, topOf } from './generators';
+import { isPlatform, isPost, levelsOf, plateBelow, withParam, type Generated } from './operations';
+
+type Platform = ComponentOf<'platform'>;
+type Post = ComponentOf<'post'>;
+
+const at = <T extends Component>(c: T, position: Vec3, rotation: Vec3 = c.rotation): T => ({ ...c, position, rotation });
+
+/** Right-hand side of everything, for parts that have no obvious place. */
+function besideAll(components: Component[]): Vec3 {
+  const plates = components.filter(isPlatform);
+  const x = plates.length > 0 ? Math.max(...plates.map((p) => p.position[0] + p.params.width / 2)) : 0;
+  return [x + 80, 0, 0];
+}
+
+/**
+ * Adds a library part where it is most likely wanted: a post in the next free
+ * corner, a beam between two posts, a bracket under a plate, and so on.
+ */
+export function placeNew(item: CatalogItem, components: Component[], selection: string[]): Generated {
+  const fresh = fromCatalog(item, components, [0, 0, 0]);
+  const selected = components.find((c) => c.id === selection[0]);
+  const plates = components.filter(isPlatform).sort((a, b) => a.position[2] - b.position[2]);
+  const one = (c: Component): Generated => ({ components: [...components, c], added: [c.id] });
+  switch (fresh.type) {
+    case 'platform':
+      return one(placePlatform(fresh, components));
+    case 'post':
+      return one(placePost(fresh, components, selected, plates));
+    case 'beam':
+      return one(placeBeam(fresh, components, selected));
+    case 'spacer': {
+      const p = selected && isPlatform(selected) ? selected : plates[plates.length - 1];
+      return one(at(fresh, p ? [p.position[0], p.position[1], topOf(p)] : [0, 0, 0]));
+    }
+    case 'coupling': {
+      const post = selected && isPost(selected) ? selected : undefined;
+      if (post) {
+        const fitted = { ...fresh, params: { ...fresh.params, postWidth: post.params.width, postDepth: post.params.depth } };
+        const hub = couplingHub(fitted.params)[2];
+        return one(at(fitted, [post.position[0], post.position[1], post.position[2] + post.params.length + hub]));
+      }
+      const s = besideAll(components);
+      return one(at(fresh, [s[0], s[1], couplingHub(fresh.params)[2] + fresh.params.reach]));
+    }
+    case 'bracket':
+    case 'brace':
+      return one(placeBracket(fresh, components, selected, plates));
+    case 'foot':
+      return placeFeet(fresh, item, components, plates);
+    case 'ledMount': {
+      const hung = plates.filter((p) => plateBelow(components, p));
+      const p = selected && isPlatform(selected) ? selected : hung[hung.length - 1] ?? plates[plates.length - 1];
+      if (!p) return one(at(fresh, besideAll(components)));
+      const taken = components.filter((c) => c.type === 'ledMount' && Math.abs(c.position[2] - p.position[2]) < 1).length;
+      const y = [0, -60, 60][taken % 3];
+      return one(at(fresh, [p.position[0] + (taken > 2 ? 40 : 0), p.position[1] + y, p.position[2]]));
+    }
+    case 'cableClip': {
+      const post = selected && isPost(selected) ? selected : components.filter(isPost).sort((a, b) => b.position[1] - a.position[1])[0];
+      if (!post) return one(at(fresh, besideAll(components)));
+      // Flat against the back of the post, clip pointing backwards.
+      const z = post.position[2] + post.params.length * 0.5;
+      return one(at(fresh, [post.position[0], post.position[1] + post.params.depth / 2, z], [-90, 0, 90]));
+    }
+  }
+}
+
+function placePlatform(p: Platform, components: Component[]): Platform {
+  const levels = levelsOf(components);
+  const top = levels[levels.length - 1];
+  if (!top) return p;
+  const base = top.plates[0];
+  const last = levels.length > 1 ? levels[levels.length - 2].gap : null;
+  return at(p, [base.position[0], base.position[1], topOf(base) + (last ?? 200)], base.rotation);
+}
+
+/** Corners, then edge middles, then the centre. */
+function postSpots(ref: Platform, post: Post): [number, number][] {
+  const c = cornerOffsets(ref.params, post.params);
+  const mids = c.map((p, i): [number, number] => [(p[0] + c[(i + 1) % 4][0]) / 2, (p[1] + c[(i + 1) % 4][1]) / 2]);
+  return [...c, ...mids, [0, 0]].map(([x, y]) => onPlatform(ref, x, y));
+}
+
+function placePost(post: Post, components: Component[], selected: Component | undefined, plates: Platform[]): Post {
+  if (plates.length === 0) return post;
+  const above = (p: Platform): Platform | undefined => plates.find((q) => plateBelow(components, q)?.id === p.id);
+  const start = selected && isPlatform(selected) ? (above(selected) ? selected : plateBelow(components, selected) ?? selected) : undefined;
+  const bases = [...(start ? [start] : []), ...plates.filter((p) => above(p)), plates[plates.length - 1]];
+  for (const base of bases) {
+    const top = above(base);
+    const ref = top && top.params.width * top.params.depth < base.params.width * base.params.depth ? top : base;
+    const z = topOf(base);
+    for (const [x, y] of postSpots(ref, post)) {
+      const busy = components.some((c) => c.type === 'post' && Math.abs(c.position[2] - z) < 5 && Math.hypot(c.position[0] - x, c.position[1] - y) < (c.params.width + post.params.width) / 2);
+      if (busy) continue;
+      const placed = at(post, [x, y, z], [0, 0, base.rotation[2]]);
+      return top ? (withParam(placed, 'length', top.position[2] - z) as Post) : placed;
+    }
+  }
+  return at(post, besideAll(components));
+}
+
+function placeBeam(beam: ComponentOf<'beam'>, components: Component[], selected: Component | undefined): ComponentOf<'beam'> {
+  const posts = components.filter(isPost).filter((p) => p.rotation[0] === 0 && p.rotation[1] === 0);
+  const ordered = selected && isPost(selected) ? [selected, ...posts.filter((p) => p !== selected)] : posts;
+  for (const a of ordered) {
+    for (const b of posts) {
+      if (a === b || Math.abs(a.position[2] - b.position[2]) > 1) continue;
+      const between = posts.some((c) => c !== a && c !== b && Math.abs(c.position[2] - a.position[2]) < 1 && onSegment(a, b, c));
+      if (between) continue;
+      const z = Math.min(highBeamZ(a, beam.params.height), highBeamZ(b, beam.params.height));
+      const fit = z > a.position[2] + 28 ? beamBetween(a, b, z, beam.params) : null;
+      if (!fit) continue;
+      const taken = components.some((c) => c.type === 'beam' && Math.hypot(...([0, 1, 2] as const).map((i) => c.position[i] - fit.position[i])) < beam.params.height);
+      if (!taken) return { ...beam, position: fit.position, rotation: fit.rotation, params: { ...beam.params, length: fit.params.length } };
+    }
+  }
+  return at(beam, besideAll(components));
+}
+
+const onSegment = (a: Post, b: Post, c: Post): boolean => {
+  for (const [i, o] of [[0, 1], [1, 0]]) {
+    if (Math.abs(a.position[o] - b.position[o]) < 0.5 && Math.abs(c.position[o] - a.position[o]) < 0.5) {
+      return c.position[i] > Math.min(a.position[i], b.position[i]) && c.position[i] < Math.max(a.position[i], b.position[i]);
+    }
+  }
+  return false;
+};
+
+function placeBracket<T extends ComponentOf<'bracket'> | ComponentOf<'brace'>>(c: T, components: Component[], selected: Component | undefined, plates: Platform[]): T {
+  const order = selected && isPlatform(selected) ? [selected, ...plates] : [...plates].reverse();
+  for (const plate of order) {
+    const posts = components.filter(isPost).filter((p) => Math.abs(p.position[2] + p.params.length - plate.position[2]) < 1);
+    for (const post of posts) {
+      const inward = post.position[0] > plate.position[0] ? -1 : 1;
+      const x = post.position[0] + (inward * post.params.width) / 2;
+      const position: Vec3 = [x, post.position[1], plate.position[2]];
+      const taken = components.some((o) => (o.type === 'bracket' || o.type === 'brace') && Math.hypot(o.position[0] - x, o.position[1] - position[1], o.position[2] - position[2]) < 5);
+      if (taken) continue;
+      // Brackets are drawn standing on their long side; hang them upside down.
+      const rotation: Vec3 = c.type === 'bracket' ? [180, 0, inward > 0 ? 0 : 180] : [0, 0, inward > 0 ? 0 : 180];
+      const fitted = c.params.width > post.params.depth ? { ...c, params: { ...c.params, width: post.params.depth } } : c;
+      return at(fitted as T, position, rotation);
+    }
+  }
+  return at(c, besideAll(components));
+}
+
+/** Feet come in fours, and the whole stand is lifted onto them. */
+function placeFeet(foot: ComponentOf<'foot'>, item: CatalogItem, components: Component[], plates: Platform[]): Generated {
+  const base = plates[0];
+  const onFloor = base && Math.abs(base.position[2] - Math.min(...components.map((c) => c.position[2]))) < 1;
+  if (!base || !onFloor) return { components: [...components, at(foot, besideAll(components))], added: [foot.id] };
+  const lift = foot.params.height;
+  const lowest = plates.filter((p) => Math.abs(p.position[2] - base.position[2]) < 1);
+  const raised = components.map((c) => ({ ...c, position: add(c.position, [0, 0, lift]) }) as Component);
+  const all = raised.slice();
+  const added: string[] = [];
+  for (const p of lowest) {
+    // Between the corner posts, so that the screws do not meet.
+    const x = p.params.width / 2 - foot.params.diameter / 2 - 6;
+    const y = p.params.depth / 2 - foot.params.diameter / 2 - 6;
+    for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+      const inset = 34;
+      const spot = onPlatform(p, sx * (x - inset), sy * y);
+      const f = at(fromCatalog(item, all, [0, 0, 0]) as ComponentOf<'foot'>, [spot[0], spot[1], base.position[2]]);
+      all.push(f);
+      added.push(f.id);
+    }
+  }
+  return { components: all, added };
+}
+
+/** Stretches a post or beam until both ends meet something. */
+export function fitBetween(components: Component[], id: string): Component | null {
+  const c = components.find((x) => x.id === id);
+  if (c?.type === 'post' && c.rotation[0] === 0 && c.rotation[1] === 0) {
+    const inside = components.filter(isPlatform).filter((p) => Math.abs(p.position[0] - c.position[0]) < p.params.width / 2 - 8 && Math.abs(p.position[1] - c.position[1]) < p.params.depth / 2 - 8);
+    const mid = c.position[2] + c.params.length / 2;
+    const below = inside.filter((p) => topOf(p) <= mid).sort((a, b) => topOf(b) - topOf(a))[0];
+    const above = inside.filter((p) => p.position[2] >= mid).sort((a, b) => a.position[2] - b.position[2])[0];
+    if (!below && !above) return null;
+    const z = below ? topOf(below) : c.position[2];
+    const top = above ? above.position[2] : z + c.params.length;
+    return withParam(at(c, [c.position[0], c.position[1], z]), 'length', top - z);
+  }
+  if (c?.type === 'beam' && c.rotation[0] === 0 && c.rotation[1] === 0 && Math.abs(c.rotation[2] % 90) < 0.01) {
+    const i = Math.abs(Math.round(c.rotation[2] / 90)) % 2 === 0 ? 0 : 1;
+    const o = 1 - i;
+    const mid = c.position[2] + c.params.height / 2;
+    const hosts = components.filter(isPost).filter((p) => {
+      const half = (o === 0 ? p.params.width : p.params.depth) / 2;
+      return Math.abs(p.position[o] - c.position[o]) < half && mid > p.position[2] && mid < p.position[2] + p.params.length;
+    });
+    const half = (p: Post): number => (i === 0 ? p.params.width : p.params.depth) / 2;
+    const left = hosts.filter((p) => p.position[i] < c.position[i]).sort((a, b) => b.position[i] - a.position[i])[0];
+    const right = hosts.filter((p) => p.position[i] > c.position[i]).sort((a, b) => a.position[i] - b.position[i])[0];
+    if (!left || !right) return null;
+    const from = left.position[i] + half(left);
+    const to = right.position[i] - half(right);
+    const position: Vec3 = [...c.position];
+    position[i] = (from + to) / 2;
+    position[o] = (left.position[o] + right.position[o]) / 2;
+    return withParam(at(c, position), 'length', to - from);
+  }
+  return null;
+}
+

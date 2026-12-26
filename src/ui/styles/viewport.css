@@ -1,0 +1,279 @@
+.viewport {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: linear-gradient(var(--glass-1), var(--glass-2));
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.canvas {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+}
+
+.canvas canvas {
+  display: block;
+  touch-action: none;
+}
+
+.labels {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.dim-label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: var(--paper);
+  color: var(--blue);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.35;
+  white-space: pre;
+  will-change: transform;
+}
+
+button.dim-label {
+  pointer-events: auto;
+  cursor: text;
+}
+
+button.dim-label::after {
+  content: '';
+  position: absolute;
+  inset: -9px -7px;
+}
+
+.dim-muted {
+  color: var(--ink-2);
+  font-weight: 400;
+}
+
+.dim-measure {
+  background: var(--blue);
+  color: var(--blue-ink);
+}
+
+.dim-label:has(input) {
+  z-index: 2;
+  padding: 0;
+  box-shadow: 0 0 0 2px var(--blue);
+}
+
+.dim-input {
+  width: 78px;
+  height: 32px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 16px;
+  text-align: center;
+  outline: none;
+}
+
+@media (hover: hover) {
+  button.dim-label:hover {
+    background: var(--blue);
+    color: var(--blue-ink);
+  }
+}
+
+.readout {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 4px 10px;
+  border-radius: 4px;
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: 700;
+  white-space: pre;
+  pointer-events: none;
+}
+
+.cube {
+  position: absolute;
+  top: 56px;
+  right: 58px;
+  width: 0;
+  height: 0;
+}
+
+.cube-face {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border: 1px solid var(--line-2);
+  background: color-mix(in srgb, var(--paper) calc(55% + 45% * var(--lit, 1)), var(--glass-2));
+  color: var(--ink);
+  font-size: 11.5px;
+  backface-visibility: hidden;
+}
+
+@media (hover: hover) {
+  .cube-face:hover {
+    background: var(--blue);
+    color: var(--blue-ink);
+  }
+}
+
+.view-tools,
+.view-options {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line-2);
+  border-radius: 6px;
+  background: var(--panel);
+}
+
+.view-tools {
+  top: 12px;
+  left: calc(12px + var(--safe-l));
+}
+
+.view-options {
+  right: calc(12px + var(--safe-r));
+  bottom: 12px;
+}
+
+.view-tools .tool,
+.view-options .tool {
+  border-radius: 0;
+}
+
+.view-tools .tool:first-child,
+.view-options .tool:first-child {
+  border-radius: 5px 5px 0 0;
+}
+
+.view-tools .tool:last-child,
+.view-options .tool:last-child {
+  border-radius: 0 0 5px 5px;
+}
+
+.gap-line {
+  height: 1px;
+  background: var(--line-2);
+}
+
+.explode {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 14px;
+  transform: translateX(-50%);
+  border: 1px solid var(--line-2);
+  border-radius: 6px;
+  background: var(--panel);
+}
+
+.explode input {
+  width: 150px;
+}
+
+.view-hint,
+.busy {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 5px 12px;
+  border-radius: 5px;
+  background: var(--paper);
+  color: var(--ink-2);
+  font-size: 13px;
+  text-align: center;
+  pointer-events: none;
+}
+
+.view-hint {
+  top: 12px;
+  max-width: min(330px, calc(100% - 200px));
+}
+
+.busy {
+  bottom: 14px;
+}
+
+.empty-view {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 14px;
+  padding: 24px 60px;
+  text-align: center;
+  pointer-events: none;
+}
+
+.empty-view .button {
+  pointer-events: auto;
+}
+
+@media (max-width: 900px) {
+  .view-tools {
+    top: 8px;
+    left: calc(8px + var(--safe-l));
+  }
+  .view-options {
+    right: calc(8px + var(--safe-r));
+    bottom: 8px;
+  }
+  .view-tools .tool,
+  .view-options .tool {
+    min-width: 40px;
+    height: 38px;
+  }
+  .cube {
+    top: 48px;
+    right: 48px;
+  }
+  .view-hint {
+    top: auto;
+    bottom: 10px;
+    left: 58px;
+    right: 58px;
+    max-width: none;
+    transform: none;
+  }
+}
+
+/* Little room: tools in two columns, no cube. */
+@media (max-width: 900px) and (max-height: 760px) {
+  .workspace.mobile:has(.sheet) .view-tools {
+    display: grid;
+    grid-template-columns: auto auto;
+  }
+  .workspace.mobile:has(.sheet) .view-tools .gap-line {
+    display: none;
+  }
+  .workspace.mobile:has(.sheet) .view-options .tool:nth-child(n + 2) {
+    display: none;
+  }
+}
+
+@media (max-height: 500px) {
+  .view-tools {
+    display: grid;
+    grid-template-columns: auto auto;
+  }
+  .view-tools .gap-line {
+    display: none;
+  }
+}

@@ -1,0 +1,68 @@
+/* National Park is drawn after router-carved trail signs. Its even strokes and
+   round ends are close to technical drawing lettering. */
+@font-face {
+  font-family: 'National Park';
+  font-weight: 400;
+  font-display: swap;
+  src: url('../../assets/fonts/NationalPark-Regular.woff') format('woff');
+}
+@font-face {
+  font-family: 'National Park';
+  font-weight: 700;
+  font-display: swap;
+  src: url('../../assets/fonts/NationalPark-Bold.woff') format('woff');
+}
+
+:root {
+  color-scheme: light;
+  --ink: #142b26;
+  --ink-2: #48615a;
+  --ink-3: #6d837d;
+  --paper: #fdfefd;
+  --panel: #f7f9f8;
+  --well: #eaf0ed;
+  --line: #d3ddd8;
+  --line-2: #b9c8c1;
+  --glass-1: #e6eeea;
+  --glass-2: #c7d6d0;
+  /* Layout blue, the dye machinists scribe their lines in. */
+  --blue: #2146c7;
+  --blue-ink: #ffffff;
+  --blue-wash: #e4e9fb;
+  --red: #b3301b;
+  --red-wash: #fbe7e2;
+  --amber: #8a5300;
+  --amber-wash: #fcefd6;
+  --green: #22683f;
+  --green-wash: #e0f1e6;
+  --shadow: 0 10px 30px rgb(20 43 38 / 0.18);
+  --font: 'National Park', 'Avenir Next', system-ui, sans-serif;
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-l: env(safe-area-inset-left, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --ink: #e8f0ed;
+  --ink-2: #aebfb9;
+  --ink-3: #8a9d96;
+  --paper: #1f2c28;
+  --panel: #17211e;
+  --well: #26352f;
+  --line: #2f403a;
+  --line-2: #45594f;
+  --glass-1: #2b3b36;
+  --glass-2: #141d1a;
+  --blue: #8fa8ff;
+  --blue-ink: #0e1a3c;
+  --blue-wash: #263258;
+  --red: #ff9c86;
+  --red-wash: #43231c;
+  --amber: #f0bd68;
+  --amber-wash: #3b2e17;
+  --green: #8bd3a4;
+  --green-wash: #1d3a29;
+  --shadow: 0 10px 30px rgb(0 0 0 / 0.5);
+}

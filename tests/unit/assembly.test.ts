@@ -38,7 +38,7 @@ test('the default stand has the expected joints', () => {
   const count = (k: string): number => a.connections.filter((c) => c.connection.kind === k).length;
   assert.equal(count('stack'), 4);
   assert.equal(count('post-platform'), 8);
-  assert.equal(count('tee'), 8);
+  assert.equal(count('tee'), 12);
 });
 
 for (const joint of choices) {

@@ -1,0 +1,360 @@
+.dialog {
+  width: min(560px, calc(100vw - 32px));
+  max-width: none;
+  max-height: min(820px, calc(100dvh - 48px));
+  padding: 0;
+  border: 1px solid var(--line-2);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+.dialog.wide {
+  width: min(840px, calc(100vw - 32px));
+}
+
+.dialog::backdrop {
+  background: rgb(12 27 24 / 0.45);
+}
+
+.dialog-body {
+  display: flex;
+  flex-direction: column;
+  max-height: inherit;
+}
+
+.dialog-body > header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 10px 10px 20px;
+  border-bottom: 1px solid var(--line);
+}
+
+.dialog-body h2 {
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.dialog-content {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 16px 20px 22px;
+  display: grid;
+  gap: 16px;
+  align-content: start;
+}
+
+.dialog-content > .section {
+  padding: 16px 0 0;
+}
+
+.dialog-content > .section:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.dialog-body > footer {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px 20px calc(12px + var(--safe-b));
+  border-top: 1px solid var(--line);
+}
+
+.dialog-content > .verdict {
+  margin: -16px -20px 0;
+  padding-inline: 20px;
+}
+
+/* Projects */
+.projects {
+  display: grid;
+}
+
+.project {
+  display: grid;
+  gap: 4px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+
+.project-open {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  text-align: left;
+}
+
+.project-text {
+  display: grid;
+}
+
+.project-text span {
+  color: var(--ink-3);
+  font-size: 13px;
+}
+
+.project.on strong {
+  color: var(--blue);
+}
+
+.thumb {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 84px;
+  height: 63px;
+  border-radius: 5px;
+  background: linear-gradient(var(--glass-1), var(--glass-2));
+  color: var(--ink-3);
+  overflow: hidden;
+}
+
+.thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.project > .row {
+  padding-left: 98px;
+  font-size: 13px;
+}
+
+.project > form.row input {
+  flex: 1 1 160px;
+}
+
+.confirm span {
+  flex: 1 1 100%;
+}
+
+.versions li,
+.shopping li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+/* New project */
+.templates {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+}
+
+.template {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--paper);
+  text-align: left;
+}
+
+.template[aria-checked='true'] {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 1px var(--blue);
+}
+
+.template span {
+  color: var(--ink-3);
+  font-size: 13px;
+  line-height: 1.3;
+}
+
+.preview {
+  width: 100%;
+  height: 112px;
+  margin-bottom: 6px;
+}
+
+.preview polygon {
+  stroke: var(--ink-2);
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+
+.preview .top {
+  fill: var(--paper);
+}
+.preview .front {
+  fill: var(--well);
+}
+.preview .side {
+  fill: var(--line);
+}
+
+/* Export */
+.exports {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 8px;
+}
+
+.export {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  padding: 11px 13px 13px;
+  border: 1px solid var(--line-2);
+  border-radius: 6px;
+  background: var(--paper);
+  text-align: left;
+}
+
+.export span {
+  color: var(--ink-3);
+  font-size: 13px;
+  line-height: 1.3;
+}
+
+.export.primary {
+  border-color: var(--blue);
+  background: var(--blue);
+  color: var(--blue-ink);
+}
+
+.export.primary span {
+  color: inherit;
+  opacity: 0.88;
+}
+
+.print-part {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.print-part > div {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+}
+
+.print-part > div span {
+  color: var(--ink-3);
+  font-size: 13px;
+}
+
+.print-part .alert {
+  color: var(--red);
+  font-weight: 700;
+}
+
+.qty {
+  min-width: 34px;
+  font-size: 18px;
+  font-weight: 700;
+  text-align: right;
+}
+
+/* Specification */
+.spec h3 {
+  margin-bottom: 6px;
+  font-size: 15px;
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+.spec table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.spec th {
+  color: var(--ink-2);
+  font-weight: 400;
+  text-align: left;
+}
+
+.spec th,
+.spec td {
+  padding: 5px 14px 5px 0;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+
+.spec .num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.spec th:last-child,
+.spec td:last-child {
+  padding-right: 0;
+}
+
+/* Help */
+.tips {
+  display: grid;
+  gap: 8px;
+}
+
+.keys dt {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.keys dd {
+  color: var(--ink-2);
+}
+
+@media (hover: hover) {
+  .template:hover,
+  .export:not(.primary):hover {
+    border-color: var(--blue);
+  }
+}
+
+@media (max-width: 900px) {
+  .dialog,
+  .dialog.wide {
+    width: 100vw;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+  }
+  .dialog-body {
+    height: 100%;
+  }
+  .dialog-body > header {
+    padding: calc(6px + var(--safe-t)) 6px 6px 16px;
+  }
+  .dialog-content {
+    padding: 14px 16px 24px;
+  }
+  .dialog-content > .verdict {
+    margin: -14px -16px 0;
+    padding-inline: 16px;
+  }
+  .templates,
+  .exports {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .preview {
+    height: 92px;
+  }
+  .project > .row {
+    padding-left: 0;
+  }
+}
