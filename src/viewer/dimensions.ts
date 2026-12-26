@@ -1,9 +1,13 @@
 import { BufferAttribute, BufferGeometry, LineBasicMaterial, LineSegments } from 'three';
+import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
+import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
+import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { add, boxCenter, mergeBoxes, poseMatrix, round, scale, transformBox, transformPoint, type Box3, type Mat4, type Vec3 } from '../core/math';
 import type { Component, ComponentOf } from '../core/types';
 import { definitionOf } from '../library/definitions';
 import { cornerSigns, lipWidth, notchRect } from '../library/plateShape';
 import { levelsOf } from '../model/operations';
+import { alignmentGuides } from './alignment';
 import type { LabelSpec } from './labels';
 
 export interface Measured {
@@ -12,6 +16,7 @@ export interface Measured {
 }
 
 export interface DimensionEdits {
+  move: (id: string, position: Vec3) => void;
   setParam: (id: string, key: string, value: number) => void;
   setGap: (index: number, value: number) => void;
 }
@@ -21,6 +26,19 @@ const text = (v: number): string => round(v, 1).toString().replace('.', ',');
 /** Dimension lines with extension lines and labels, in drawing style. */
 export class Dimensions {
   readonly lines: LineSegments<BufferGeometry, LineBasicMaterial>;
+  /** Alignment lines: faint cross, in line, slightly off. */
+  readonly guides = [
+    { color: '#5b7cfa', width: 1.5, opacity: 0.75 },
+    { color: '#16a34a', width: 4, opacity: 1 },
+    { color: '#f59e0b', width: 4, opacity: 1 },
+  ].map(({ color, width, opacity }) => {
+    // Wide lines: hairlines disappear on a light plate on a phone screen.
+    const l = new LineSegments2(new LineSegmentsGeometry(), new LineMaterial({ color, linewidth: width, depthTest: false, transparent: true, opacity }));
+    l.renderOrder = 7;
+    l.frustumCulled = false;
+    l.visible = false;
+    return l;
+  });
   private points: number[] = [];
   private labels: LabelSpec[] = [];
   /** Distance from a part to its dimension lines, mm. */
@@ -42,6 +60,15 @@ export class Dimensions {
       this.gaps(visible, edits);
     }
     if (selection.length === 1 && !measuring) this.component(selection[0], edits);
+    const lines = selection.length === 1 && !measuring ? alignmentGuides(selection[0], components, edits.move) : null;
+    if (lines) this.labels.push(...lines.labels);
+    [lines?.cross, lines?.good, lines?.off].forEach((points, i) => {
+      const l = this.guides[i];
+      l.visible = !!points && points.length > 0;
+      if (!points || points.length === 0) return;
+      l.geometry.dispose();
+      l.geometry = new LineSegmentsGeometry().setPositions(points);
+    });
     if (measured) this.measurement(measured);
     this.lines.geometry.dispose();
     const g = new BufferGeometry();

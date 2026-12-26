@@ -20,6 +20,8 @@ export interface SnapOptions {
   reach: number;
   /** Grid step, 0 = off. */
   grid: number;
+  /** Boxes whose centre lines attract from any distance, such as other posts. */
+  far?: Box3[];
   /** Snap to other parts. */
   parts: boolean;
 }
@@ -57,6 +59,16 @@ export function snapMove(box: Box3, delta: Vec3, others: Box3[], o: SnapOptions)
           const cost = Math.abs(d) + bias;
           if (Math.abs(d) <= o.reach && (!best || cost < best.cost)) best = { d, cost, guide: { axis, at: target, target: t } };
         }
+      }
+    }
+    if (o.parts && axis !== 2) {
+      // Standing in line with another post beats every nearby face.
+      const [lo, hi] = moved(axis);
+      for (const t of o.far ?? []) {
+        const at = (t.min[axis] + t.max[axis]) / 2;
+        const d = at - (lo + hi) / 2;
+        const cost = Math.abs(d) - o.reach;
+        if (Math.abs(d) <= o.reach * 1.3 && (!best || cost < best.cost)) best = { d, cost, guide: { axis, at, target: t } };
       }
     }
     if (best) {

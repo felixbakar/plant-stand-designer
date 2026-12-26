@@ -74,7 +74,7 @@ export class Viewport {
     this.cube = new ViewCube(el.cube, (p) => useUi.getState().goTo(p));
     this.guides.renderOrder = 9;
     this.guides.frustumCulled = false;
-    this.stage.scene.add(this.floor.group, this.model.group, this.plants.group, this.dimensions.lines, this.guides, this.gizmo.group);
+    this.stage.scene.add(this.floor.group, this.model.group, this.plants.group, this.dimensions.lines, ...this.dimensions.guides, this.guides, this.gizmo.group);
 
     this.observer = new ResizeObserver(() => {
       this.stage.resize();
@@ -198,7 +198,7 @@ export class Viewport {
     const guide = this.guideParts();
     if (guide) {
       this.gizmo.clear();
-      this.dimensions.build([], [], false, null, { setParam: () => undefined, setGap: () => undefined });
+      this.dimensions.build([], [], false, null, { move: () => undefined, setParam: () => undefined, setGap: () => undefined });
       this.labels.set(this.guideLabels(guide.current));
       this.syncHighlight();
       return;
@@ -207,6 +207,7 @@ export class Viewport {
     if (ui.measuring || pulled) this.gizmo.clear();
     else this.gizmo.show(ui.gizmo, centre, chosen, window.matchMedia('(pointer: coarse)').matches);
     const labels = this.dimensions.build(project.components, pulled || chosen.length !== 1 ? [] : chosen, ui.measuring && !pulled, this.measured, {
+      move: (id, position) => useProject.getState().patchComponents([id], (c) => (c.locked ? c : { ...c, position })),
       setParam: (id, key, value) => useProject.getState().setParam([id], key, value),
       setGap: (index, value) => useProject.getState().change((p) => ({ components: setLevelGap(p.components, index, value) })),
     }, Math.min(90, Math.max(8, this.pixels(ui.gizmo === 'size' ? 58 : 34, this.stage.controls.target))));
@@ -475,7 +476,7 @@ export class Viewport {
   picture(width: number, height: number, step: number | null = null): string {
     this.pictureStep = step;
     if (step !== null) this.syncModel();
-    const hidden = [this.gizmo.group, this.dimensions.lines, this.guides];
+    const hidden = [this.gizmo.group, this.dimensions.lines, ...this.dimensions.guides, this.guides].filter((o) => o.visible);
     const grid = useUi.getState().showGrid;
     hidden.forEach((o) => (o.visible = false));
     this.floor.setGridVisible(false);

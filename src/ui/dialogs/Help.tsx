@@ -24,6 +24,7 @@ export function Help(): JSX.Element {
           <li>Dra med ett finger eller vänster musknapp för att snurra. Nyp eller rulla för att zooma. Två fingrar eller höger musknapp flyttar vyn.</li>
           <li>Tryck på en del för att markera den. Dra i den för att flytta den längs golvet, eller i pilarna för en riktning i taget.</li>
           <li>Tryck på ett blått mått för att skriva in ett nytt.</li>
+          <li>Markera en stolpe för att se om den står i linje med de andra. Grön linje är rätt. Står det hur många mm den är snett rättar ett tryck på texten till det.</li>
           <li>Med länkningen på följer stolparna med när du höjer eller sänker en platta.</li>
         </ul>
       </Section>

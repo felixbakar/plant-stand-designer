@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.0
+
+- Guide lines for posts: a green line and the distance to posts in line, and the
+  error in millimetres to posts that nearly are. One tap corrects it.
+- Posts snap in line with posts on the other side of the plate while dragging.
+
 ## 1.5.0
 
 - L-shapes are described by the width of their arms, so making one longer no

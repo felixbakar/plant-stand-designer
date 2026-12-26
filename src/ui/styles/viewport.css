@@ -62,6 +62,16 @@ button.dim-label::after {
   color: var(--blue-ink);
 }
 
+.dim-good {
+  background: var(--green-wash);
+  color: var(--green);
+}
+
+.dim-off {
+  background: var(--amber-wash);
+  color: var(--amber);
+}
+
 .dim-label:has(input) {
   z-index: 2;
   padding: 0;

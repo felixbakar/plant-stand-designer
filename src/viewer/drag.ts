@@ -3,6 +3,7 @@ import { add, boxCenter, compose, matrixRotation, mergeBoxes, poseMatrix, rotati
 import type { Component } from '../core/types';
 import type { Assembly } from '../connections/types';
 import { movePlateLinked, resizeBy } from '../model/operations';
+import { sameStorey } from './alignment';
 import { axisVector, type Grip } from './gizmo';
 import { componentBounds } from './model';
 import { snapMove, type Guide } from './snapping';
@@ -40,6 +41,8 @@ export class Drag {
   private readonly moving: Component[];
   private readonly box: Box3;
   private readonly others: Box3[];
+  /** Posts in the same storey as a moving post. */
+  private readonly inLine: Box3[];
   private readonly centre: Vec3;
   private readonly plane: Plane | null = null;
   private readonly startPoint = new Vector3();
@@ -54,6 +57,8 @@ export class Drag {
     this.moving = components.filter((c) => ids.has(c.id) && !c.locked);
     this.box = mergeBoxes(this.moving.map(componentBounds));
     this.others = components.filter((c) => !ids.has(c.id) && !c.hidden).map(componentBounds);
+    const first = this.moving[0];
+    this.inLine = first && this.moving.every((c) => c.type === 'post') ? sameStorey(components, first).filter((p) => !ids.has(p.id)).map(componentBounds) : [];
     this.centre = boxCenter(this.box);
     const g = this.grip;
     if (g.kind === 'plane') {
@@ -103,7 +108,7 @@ export class Drag {
       if (Math.hypot(delta[0], delta[1]) > 4000) return null;
     }
     const snapping = this.s.snap && !free;
-    const r = snapMove(this.box, delta, this.others, { axes, reach: this.s.reach, grid: snapping ? this.s.grid : 0, parts: snapping });
+    const r = snapMove(this.box, delta, this.others, { axes, far: this.moving.length === 1 ? this.inLine : [], reach: this.s.reach, grid: snapping ? this.s.grid : 0, parts: snapping });
     const d = r.delta.map((v) => round(v, 3)) as Vec3;
     const single = this.moving[0];
     let components: Component[];

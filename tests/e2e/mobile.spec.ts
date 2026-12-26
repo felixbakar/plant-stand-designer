@@ -72,3 +72,17 @@ test('the building guide walks through every step', async ({ page }) => {
   await expect(page.locator('.view-tools')).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test('a crooked post is shown and straightened with one tap', async ({ page }) => {
+  await openApp(page);
+  await page.evaluate(() => {
+    const s = window.__stand!.project.getState();
+    const post = s.project.components.find((c) => c.name === 'Stolpe 2')!;
+    s.patchComponents([post.id], (c) => ({ ...c, position: [c.position[0], c.position[1] + 7, c.position[2]] }));
+    s.select([post.id]);
+  });
+  await ready(page);
+  await page.getByRole('button', { name: 'Rikta in med Stolpe 1, 7 mm' }).tap();
+  expect((await component(page, 'Stolpe 2')).position).toEqual([101, -101, 18]);
+  await expect(page.locator('.dim-good').first()).toContainText('i linje');
+});
