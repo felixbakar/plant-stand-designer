@@ -1,5 +1,6 @@
 import { Color, DoubleSide, LineBasicMaterial, MeshStandardMaterial, type IUniform } from 'three';
 import { FINISHES } from '../appearance/themes';
+import { isWood } from '../library/stock';
 import type { Appearance, Component } from '../core/types';
 
 interface Pattern {
@@ -51,12 +52,18 @@ if (uLayers > 0.5) {
   };
 }
 
+const GRAIN: Pattern = { wood: { value: 1 }, layers: { value: 0 } };
+
 /** Shared materials for the whole stand, updated in place when the look changes. */
 export class MaterialSet {
+  private readonly patterns = new Map<MeshStandardMaterial, Pattern>();
   private readonly pattern: Pattern = { wood: { value: 0 }, layers: { value: 0 } };
   readonly platform = this.make();
   readonly post = this.make();
   readonly accent = this.make();
+  /** Timber and plywood, always with visible grain. */
+  readonly timber = this.make(GRAIN);
+  readonly sheet = this.make(GRAIN);
   readonly custom = new Map<string, MeshStandardMaterial>();
   /** Tinted twin of each material, for the selected parts. */
   private readonly selected = new Map<MeshStandardMaterial, MeshStandardMaterial>();
@@ -65,10 +72,11 @@ export class MaterialSet {
   readonly edgeHover = new LineBasicMaterial({ color: 0x2146c7, transparent: true, opacity: 0.55 });
   readonly edgeBad = new LineBasicMaterial({ color: 0xc2371f });
 
-  private make(): MeshStandardMaterial {
+  private make(pattern = this.pattern): MeshStandardMaterial {
     // Lines sit exactly on the edges; the offset keeps them from flickering.
     const m = new MeshStandardMaterial({ polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
-    withPattern(m, this.pattern);
+    withPattern(m, pattern);
+    this.patterns.set(m, pattern);
     return m;
   }
 
@@ -99,6 +107,13 @@ export class MaterialSet {
     set(this.platform, a.platformColor, opacity);
     set(this.post, a.postColor, opacity);
     set(this.accent, a.accentColor, xray ? 1 : a.opacity);
+    for (const [m, color] of [[this.timber, '#d9b681'], [this.sheet, '#e4cda2']] as const) {
+      set(m, color, opacity);
+      for (const x of [m, this.tinted(m)]) {
+        x.roughness = 0.75;
+        x.metalness = 0;
+      }
+    }
     for (const [color, m] of this.custom) set(m, color, opacity);
     // Edges stay readable on both light and dark parts.
     const light = new Color(a.postColor).getHSL({ h: 0, s: 0, l: 0 }).l > 0.35;
@@ -111,7 +126,7 @@ export class MaterialSet {
   tinted(m: MeshStandardMaterial): MeshStandardMaterial {
     let t = this.selected.get(m);
     if (!t) {
-      t = this.make();
+      t = this.make(this.patterns.get(m));
       t.color.copy(m.color);
       t.roughness = m.roughness;
       t.metalness = m.metalness;
@@ -124,6 +139,7 @@ export class MaterialSet {
 
   for(c: Component | null): MeshStandardMaterial {
     if (!c) return this.accent;
+    if (isWood(c) && !c.color) return c.type === 'platform' ? this.sheet : this.timber;
     if (c.color) {
       let m = this.custom.get(c.color);
       if (!m) {

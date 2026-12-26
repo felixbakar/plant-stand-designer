@@ -10,10 +10,11 @@ const FLIP: Mat4 = rotationX(180);
  * Wall around a post that stands on a rimmed plate. It keeps collected water
  * away from the socket and the screw hole, and braces the post.
  */
-function collar(b: JointBuilder, plate: Component, onDeck: Mat4, w: number, d: number): void {
+export function collar(b: JointBuilder, plate: Component, onDeck: Mat4, w: number, d: number, extra = 0): void {
+  if (b.inWood(plate.id)) return;
   if (plate.type !== 'platform' || plate.params.lip <= 0) return;
   const { lip } = plate.params;
-  const gap = Math.max(b.c, 0.2) + 0.1;
+  const gap = Math.max(b.c, 0.2) + 0.1 + extra;
   const wall = 3.2;
   const x = w / 2 + gap;
   const y = d / 2 + gap;
@@ -115,10 +116,13 @@ export function buildPostPlatform(b: JointBuilder, c: PostPlatformConnection, pl
 }
 
 /** Post that passes through a plate; the plate rests on a cross pin or bolt. */
-export function buildThrough(b: JointBuilder, c: ThroughConnection, plate: Component): void {
-  collar(b, plate, multiply(c.frame, translation(0, 0, c.thickness)), c.w, c.d);
-  const hx = c.w / 2 + b.c;
-  const hy = c.d / 2 + b.c;
+export const buildThrough = (b: JointBuilder, c: ThroughConnection, plate: Component): void => joinThrough(b, c, plate, 0);
+
+/** `extra` is added to the gap around posts of wood, which vary in size. */
+export function joinThrough(b: JointBuilder, c: ThroughConnection, plate: Component, extra: number): void {
+  collar(b, plate, multiply(c.frame, translation(0, 0, c.thickness)), c.w, c.d, extra);
+  const hx = c.w / 2 + b.c + extra;
+  const hy = c.d / 2 + b.c + extra;
   b.seat(c.platform, c.frame, hx + 6, hy + 6);
   // A thin wall towards the edge of the plate would only break off.
   const local = multiply(b.env.inverses.get(c.platform)!, c.frame);
@@ -128,7 +132,7 @@ export function buildThrough(b: JointBuilder, c: ThroughConnection, plate: Compo
   };
   const cut: [number, number, number, number] = [-hx - open(-hx - 5, 0), hx + open(hx + 5, 0), -hy - open(0, -hy - 5), hy + open(0, hy + 5)];
   b.on(c.platform).cut({ k: 'box', b: [...cut, -1, c.thickness + 1] }, c.frame);
-  const bolt = b.joint.style === 'screw';
+  const bolt = b.joint.style === 'screw' || b.inWood(c.bar);
   const d = bolt ? b.screw.clear : Math.max(5, Math.min(10, Math.round(c.w * 0.22)));
   const half = c.w / 2 + 9;
   // Local Z runs along the post's X, just below the plate, which rests on it.

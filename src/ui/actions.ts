@@ -1,5 +1,5 @@
 import { createId } from '../core/ids';
-import type { Component, Project } from '../core/types';
+import type { Build, Component, Project } from '../core/types';
 import { assembledStl, partsZip, printStl } from '../export/bundle';
 import { copyText, download } from '../export/download';
 import { fileName, type PrintGroup } from '../export/inventory';
@@ -11,6 +11,7 @@ import { applyFix, duplicate, type Generated } from '../model/operations';
 import { fitBetween, placeNew } from '../model/placement';
 import { projectFromTemplate } from '../model/templates';
 import { production, useDerived, whenReady, type Production } from '../state/derived';
+import { switchBuild } from '../model/variants';
 import { currentGuide, partNumbers } from '../state/guide';
 import { useProject } from '../state/project';
 import { useUi } from '../state/ui';
@@ -49,6 +50,21 @@ export function addFromLibrary(item: CatalogItem): void {
   if (item.params && 'lip' in item.params && after !== before && after.length <= before.length) {
     ui().toast(before.length - after.length > 0 ? 'Bottenplattorna är utbytta mot en, stolparna sitter kvar' : 'Bottenplattan är utbytt, stolparna sitter kvar', 'ok', { label: 'Ångra', run: () => doc().undo() });
   }
+}
+
+/** Shows the stand in plastic or in wood. Each version is kept as it was left. */
+export function chooseBuild(build: Build): void {
+  const { project } = doc();
+  if (project.build === build) return;
+  const first = !project.other;
+  doc().change(switchBuild(project), { select: [] });
+  if (build === 'wood' && first) ui().toast('Så här blir den i trä. Plastversionen ligger kvar.', 'ok', { label: 'Ångra', run: () => doc().undo() });
+}
+
+/** Throws away the version that is not on screen; it is made again when it is needed. */
+export function remakeOther(): void {
+  doc().change({ other: undefined });
+  ui().toast('Den andra versionen görs om från den här.', 'ok', { label: 'Ångra', run: () => doc().undo() });
 }
 
 export function duplicateSelection(): void {
@@ -255,7 +271,7 @@ export async function importProjectFile(file: File): Promise<void> {
 /* Exports                                                             */
 /* ------------------------------------------------------------------ */
 
-export type ExportKind = 'zip' | 'assembly' | 'json' | 'csv' | 'pdf' | 'project' | 'copy' | 'png';
+export type ExportKind = 'cuts' | 'zip' | 'assembly' | 'json' | 'csv' | 'pdf' | 'project' | 'copy' | 'png';
 
 async function ready(): Promise<Production | null> {
   await whenReady();
@@ -294,6 +310,7 @@ export async function runExport(kind: ExportKind): Promise<void> {
     case 'csv':
       download(`${base}-matt.csv`, specificationCsv(p.specification), 'text/csv');
       break;
+    case 'cuts':
     case 'pdf': {
       const { specificationPdf } = await import('../export/pdf');
       const image = viewport ? dataUrlBytes(viewport.picture(900, 900)) : undefined;

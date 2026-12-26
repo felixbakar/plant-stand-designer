@@ -27,6 +27,9 @@ English.
 - **Specification.** Every save or export generates a full list of dimensions,
   joints, fasteners, print time and filament. Copy it as text or export it as
   JSON, CSV or a PDF with drawings.
+- **Plastic or wood.** Every stand has a printed and a wooden version. Wood uses
+  sizes that shops sell and comes with a cut list. Prices for both are counted in
+  whole rolls, lengths and sheets, from shop prices that can be edited.
 - **STL export.** The whole stand, each part flat on the bed or in place, or a
   ZIP with every unique part named by the number of copies to print. There is
   also a small test print for finding the right clearance.

@@ -89,6 +89,13 @@ export function buildSocket(b: JointBuilder, c: SocketConnection): void {
   const across = multiply(multiply(f, translation(0, 0, mid)), rotationY(90));
   const outer = half + b.c + s.wall;
   b.dim('Insticksdjup', mm(c.inserted));
+  if (b.inWood(c.bar.id)) {
+    const grip = Math.min(s.w - 6, 25);
+    b.countersunk(coupling, across, half - 1, outer);
+    bar.cut({ k: 'cyl', r: 1.25, z0: half - grip, z1: half + 1 }, across);
+    b.dim('Träskruv', `4 × ${b.addWoodScrews(4, s.wall + grip, 1)} mm`);
+    return;
+  }
   if (b.joint.style === 'screw' || b.joint.style === 'insert') {
     b.countersunk(coupling, across, half - 1, outer);
     const thread = Math.min(s.w - 4, 18);

@@ -150,6 +150,8 @@ export interface ComponentOf<T extends ComponentType> {
   params: ParamsByType[T];
   /** Overrides the project material when set. */
   material?: MaterialId;
+  /** 'wood' for a part that is cut from timber or plywood instead of printed. */
+  make?: 'wood';
   hidden?: boolean;
   locked?: boolean;
   /** Overrides the theme colour when set. */
@@ -274,6 +276,17 @@ export interface Project {
   environment: Environment;
   appearance: Appearance;
   notes: string;
+  /** What the version on screen is mainly built from. */
+  build: Build;
+  /** The same stand in the other kind of material, as it was last left. */
+  other?: Variant;
+}
+
+export type Build = 'plastic' | 'wood';
+
+export interface Variant {
+  components: Component[];
+  joints: Record<string, JointChoice>;
 }
 
 /* ------------------------------------------------------------------ */

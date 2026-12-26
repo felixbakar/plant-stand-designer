@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.13.0
+
+- Two versions of every stand, one printed and one cut from wood. The switch is
+  under the price in the status bar and in the project panel. Each version keeps
+  its own changes. The wooden one uses timber, plywood and shelf boards in sizes
+  that shops sell, joined with wood screws and dowels.
+- Trays with a rim can be made without a printer: a plywood floor, strips around
+  it and pond liner inside. The room between the rims stays the same.
+- Prices for both versions side by side, counted in whole rolls, lengths, sheets
+  and boxes, together with what is actually used up. Every price can be changed,
+  and printing can be counted as done at home or by a service.
+- Cut list with a letter for each piece, how to divide the lengths, and guide
+  steps for wood. All of it is in the PDF.
+- Screws from two directions pass each other inside wooden posts.
+- The picture on the first page of the PDF always shows the finished stand.
+
 ## 1.12.0
 
 - Hooks for hanging plants on the posts, in three sizes. They are placed where

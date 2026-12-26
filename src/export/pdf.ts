@@ -177,7 +177,7 @@ function drawDrawing(l: Layout, d: Drawing, x: number, y: number, w: number, h: 
 
 export interface GuidePages {
   steps: { step: GuideStep; image?: Uint8Array }[];
-  numbers: Map<string, number[]>;
+  numbers: Map<string, (number | string)[]>;
 }
 
 /** Building guide with one picture per step. */
@@ -197,11 +197,11 @@ async function drawGuide(l: Layout, guide: GuidePages): Promise<void> {
     const width = A4[0] - MARGIN - x;
     l.text(`${i + 1}. ${step.title}`, x, 11.5, { font: l.bold });
     l.y -= 17;
-    const used = new Map<number, number>();
+    const used = new Map<number | string, number>();
     for (const id of [...step.components, ...step.connectors]) {
       for (const n of guide.numbers.get(id) ?? []) used.set(n, (used.get(n) ?? 0) + 1);
     }
-    const parts = [...used].sort((a, b) => a[0] - b[0]).map(([n, count]) => `${count} st nr ${n}`);
+    const parts = [...used].sort((a, b) => String(a[0]).localeCompare(String(b[0]), 'sv', { numeric: true })).map(([n, count]) => (typeof n === 'number' ? `${count} st nr ${n}` : `${count} st ${n}`));
     const line = (t: string, color = INK): void => {
       for (const row of l.wrap(t, width, 9)) {
         l.text(row, x, 9, { color });
@@ -270,6 +270,10 @@ export async function specificationPdf(s: Specification, components: Component[]
   l.text('Antaganden och begränsningar', MARGIN, 11.5, { font: bold });
   l.y -= 16;
   for (const a of s.loads.assumptions) l.paragraph(a);
+  if (s.parts.length === 0) {
+    l.finish();
+    return doc.save();
+  }
   l.y -= 12;
   l.need(60);
   l.text('Skrivarinställningar', MARGIN, 11.5, { font: bold });

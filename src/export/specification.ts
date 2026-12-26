@@ -1,10 +1,15 @@
 import { boxSize, mergeBoxes, poseMatrix, round, transformBox } from '../core/math';
-import type { Component, ComponentOf, ConnectionKind, JointStyle, MaterialId, Mount, PrinterSettings, Project } from '../core/types';
+import type { Component, ComponentOf, Build, ConnectionKind, JointStyle, MaterialId, Mount, PrinterSettings, Project } from '../core/types';
 import { KIND_LABELS, MOUNT_LABELS, STYLE_LABELS, type Assembly, type Hardware, type JointDimension } from '../connections/types';
 import { definitionOf } from '../library/definitions';
 import { sumEstimates, type PrintEstimate } from '../structure/estimate';
 import { MATERIALS } from '../structure/materials';
 import type { Analysis } from '../structure/types';
+import { costOf, type Cost, type Prices } from './cost';
+import { trayHardware } from '../library/tray';
+import type { CutPlan } from './cuts';
+import { num } from './format';
+import { timberLabel } from '../library/stock';
 import { PRINT_NOTES, type PrintGroup } from './inventory';
 
 export interface SpecDimension {
@@ -62,6 +67,11 @@ export interface Specification {
   material: { id: MaterialId; label: string };
   printer: PrinterSettings;
   parts: SpecPrintPart[];
+  /** Pieces to saw, empty when everything is printed. */
+  cuts: { mark: string; name: string; count: number; stock: string; length: number; width?: number; notes: string[] }[];
+  boards: { stock: string; length: number; pieces: string }[];
+  cost: Cost;
+  build: Build;
   totals: PrintEstimate;
   loads: {
     plants: number;
@@ -104,14 +114,18 @@ export function mergeHardware(lists: Hardware[][]): Hardware[] {
     if (same) same.count += h.count;
     else out.push({ ...h });
   }
-  const rank = { screw: 0, insert: 1, nut: 2 };
+  const rank = { woodscrew: 0, dowel: 1, screw: 2, insert: 3, nut: 4 };
   return out.sort((a, b) => rank[a.kind] - rank[b.kind] || (a.length ?? 0) - (b.length ?? 0));
 }
 
-export const hardwareLabel = (h: Hardware): string =>
-  h.kind === 'screw' ? `Försänkt skruv ${h.size} × ${h.length} mm` : h.kind === 'insert' ? `Gängad insats ${h.size}` : `Mutter ${h.size}`;
+/** Everything to screw, plug and glue with. */
+export const allHardware = (project: Pick<Project, 'components'>, assembly: Assembly): Hardware[] => mergeHardware([...assembly.connections.map((c) => c.hardware), trayHardware(project.components)]);
 
-export function buildSpecification(project: Project, assembly: Assembly, groups: PrintGroup[], analysis: Analysis): Specification {
+export const hardwareLabel = (h: Hardware): string =>
+  h.kind === 'woodscrew' ? `Träskruv ${h.size} × ${h.length} mm, försänkt` : h.kind === 'dowel' ? `Trädymling Ø ${h.size} × ${h.length} mm` : h.kind === 'screw' ? `Försänkt skruv ${h.size} × ${h.length} mm` : h.kind === 'insert' ? `Gängad insats ${h.size}` : `Mutter ${h.size}`;
+
+export function buildSpecification(project: Project, assembly: Assembly, groups: PrintGroup[], analysis: Analysis, plan: CutPlan, prices: Prices): Specification {
+  const hardware = allHardware(project, assembly);
   const names = new Map(project.components.map((c) => [c.id, c.name]));
   const [width, depth, height] = overallSize(project.components);
   const pick = (test: (c: Component) => boolean): SpecComponent[] => project.components.filter(test).map((c) => describe(c, project));
@@ -122,7 +136,7 @@ export function buildSpecification(project: Project, assembly: Assembly, groups:
 
   const joints = new Map<string, SpecJoint>();
   for (const r of assembly.connections) {
-    const key = JSON.stringify([r.connection.kind, r.joint, r.dimensions]);
+    const key = JSON.stringify([r.connection.kind, r.wood ? 'wood' : r.joint, r.dimensions]);
     const parts = r.connection.members.map((m) => names.get(m) ?? m).join(' + ');
     const same = joints.get(key);
     if (same) {
@@ -135,7 +149,7 @@ export function buildSpecification(project: Project, assembly: Assembly, groups:
         kindLabel: KIND_LABELS[r.connection.kind],
         mount: r.joint.mount,
         style: r.joint.style,
-        label: `${MOUNT_LABELS[r.joint.mount]}, ${STYLE_LABELS[r.joint.style].toLowerCase()}`,
+        label: r.wood ? 'Träskruv' : `${MOUNT_LABELS[r.joint.mount]}, ${STYLE_LABELS[r.joint.style].toLowerCase()}`,
         parts: [parts],
         dimensions: r.dimensions,
         notes: r.notes,
@@ -164,7 +178,11 @@ export function buildSpecification(project: Project, assembly: Assembly, groups:
     beams,
     other,
     joints: [...joints.values()],
-    hardware: mergeHardware(assembly.connections.map((c) => c.hardware)),
+    hardware,
+    build: project.build,
+    cuts: plan.cuts.map((c) => ({ mark: c.mark, name: c.name, count: c.owners.length, stock: c.stock, length: c.length, width: c.width, notes: c.notes })),
+    boards: plan.boards.flatMap((b) => b.boards.map((list) => ({ stock: `Regel ${timberLabel(b.timber)}`, length: b.timber.length, pieces: list.map((p) => `${p.mark} ${num(p.length)}`).join(' + ') }))),
+    cost: costOf(project, groups, plan, hardware, prices),
     material: { id: project.material, label: MATERIALS[project.material].label },
     printer: project.printer,
     parts: groups.map((g) => ({

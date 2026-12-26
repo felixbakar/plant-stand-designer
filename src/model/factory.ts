@@ -54,6 +54,7 @@ export function createProject(name: string, components: Component[] = []): Proje
     environment: { ...DEFAULT_ENVIRONMENT },
     appearance: { ...DEFAULT_APPEARANCE },
     notes: '',
+    build: 'plastic',
   };
 }
 

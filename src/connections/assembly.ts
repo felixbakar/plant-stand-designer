@@ -6,6 +6,7 @@ import { detectConnections } from './detect';
 import { clearance, resolveJoint } from './fits';
 import { buildBeamPlatform, buildCross, buildSocket, buildTee } from './joints/beams';
 import { buildEdge, buildFlange } from './joints/plates';
+import { buildWood } from './joints/wood';
 import { buildPostPlatform, buildSplice, buildStack, buildThrough } from './joints/posts';
 import type { Assembly, Connection, ConnectorPart, ResolvedConnection } from './types';
 
@@ -43,12 +44,14 @@ export function buildAssembly(project: Pick<Project, 'components' | 'joints' | '
     const joint = resolveJoint(connection.kind, wish ?? project.defaultJoint);
     const c = clearance(joint.mount, project.printer);
     const b = new JointBuilder(env, connection.key, joint, c);
-    build(b, connection, env);
+    const wood = buildWood(b, connection);
+    if (!wood) build(b, connection, env);
     b.dim('Spel per sida', mm(c, 2));
     connectors.push(...b.connectors);
     resolved.push({
       connection,
       joint,
+      wood: wood || b.hardware.some((h) => h.kind === 'woodscrew'),
       overridden: wish !== undefined,
       clearance: c,
       dimensions: b.dimensions,

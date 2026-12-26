@@ -2,6 +2,8 @@ import { create } from 'zustand';
 import { buildAssembly } from '../connections/assembly';
 import type { Assembly } from '../connections/types';
 import type { Project } from '../core/types';
+import { mergePrices } from '../export/cost';
+import { planCuts, type CutPlan } from '../export/cuts';
 import { groupItems, listItems, type Item, type PrintGroup } from '../export/inventory';
 import { buildSpecification, type Specification } from '../export/specification';
 import type { BuiltPart } from '../geometry/build';
@@ -9,10 +11,13 @@ import { assemblyRequests, type KeyedRequest } from '../geometry/requests';
 import { GeometryClient } from '../geometry/worker/client';
 import { analyse } from '../structure/analyse';
 import { estimatePart } from '../structure/estimate';
+import { isWood } from '../library/stock';
 import { MATERIALS } from '../structure/materials';
+import { stuffOf } from '../structure/stuff';
 import type { Analysis } from '../structure/types';
 import { workerCount } from './device';
 import { useProject } from './project';
+import { useUi } from './ui';
 
 export interface DerivedState {
   assembly: Assembly;
@@ -80,11 +85,15 @@ function collect(): void {
   useDerived.setState({ parts, pending, failed, analysis: analyse(project, assembly, weights(project, parts)) });
 }
 
-function weights(project: Project, parts: Map<string, BuiltPart[]>): Map<string, number> {
+export function weights(project: Project, parts: Map<string, BuiltPart[]>): Map<string, number> {
   const out = new Map<string, number>();
   for (const c of project.components) {
     const list = parts.get(c.id);
     if (!list) continue;
+    if (isWood(c)) {
+      out.set(c.id, list.reduce((s, p) => s + p.report.volume, 0) / 1e6 * stuffOf(c, project).density);
+      continue;
+    }
     const m = MATERIALS[c.material ?? project.material];
     out.set(c.id, list.reduce((s, p) => s + estimatePart(p, project.printer, m).grams, 0) / 1000);
   }
@@ -128,6 +137,7 @@ export interface Production {
   items: Item[];
   groups: PrintGroup[];
   specification: Specification;
+  plan: CutPlan;
 }
 
 /** Everything the exports need, computed from the current geometry. */
@@ -136,5 +146,7 @@ export function production(): Production {
   const { assembly, parts, analysis } = useDerived.getState();
   const items = listItems(project, assembly, parts);
   const groups = groupItems(items, project);
-  return { items, groups, specification: buildSpecification(project, assembly, groups, analysis) };
+  const prices = mergePrices(useUi.getState().prices);
+  const plan = planCuts(project, assembly, prices.sheet);
+  return { items, groups, plan, specification: buildSpecification(project, assembly, groups, analysis, plan, prices) };
 }

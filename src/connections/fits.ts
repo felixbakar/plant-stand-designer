@@ -71,6 +71,11 @@ export const SCREWS: Record<ScrewSize, ScrewSpec> = {
 
 const STANDARD_LENGTHS = [8, 10, 12, 16, 20, 25, 30, 35, 40, 45, 50, 60, 70, 80, 90, 100];
 
+const WOOD_LENGTHS = [20, 25, 30, 35, 40, 50, 60, 70, 80, 90, 100, 120, 140];
+
+/** Longest wood screw from the shelf that stays inside the available length. */
+export const woodScrewLength = (available: number): number => WOOD_LENGTHS.reduce((best, l) => (l <= available + 0.01 ? l : best), WOOD_LENGTHS[0]);
+
 /** Longest standard screw that does not exceed the available length. */
 export function screwLength(available: number): number {
   let best = STANDARD_LENGTHS[0];

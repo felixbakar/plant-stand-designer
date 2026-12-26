@@ -7,6 +7,10 @@ import { overallSize } from '../../export/specification';
 import { useDerived } from '../../state/derived';
 import { useProject } from '../../state/project';
 import { useUi } from '../../state/ui';
+import { mergePrices } from '../../export/cost';
+import { isWood } from '../../library/stock';
+import { countCurrent } from '../../state/compare';
+import { BuildSwitch } from '../dialogs/Prices';
 import { estimatePart, sumEstimates } from '../../structure/estimate';
 import { MATERIALS } from '../../structure/materials';
 import { openGuide } from '../actions';
@@ -20,8 +24,10 @@ export function ProjectDefaults(): JSX.Element {
   const [w, d, h] = overallSize(project.components);
   const byId = new Map(project.components.map((c) => [c.id, c]));
   const total = sumEstimates(
-    [...parts].flatMap(([id, list]) => list.map((p) => estimatePart(p, project.printer, MATERIALS[byId.get(id)?.material ?? project.material]))),
+    [...parts].filter(([id]) => !isWood(byId.get(id))).flatMap(([id, list]) => list.map((p) => estimatePart(p, project.printer, MATERIALS[byId.get(id)?.material ?? project.material]))),
   );
+  const prices = useUi((s) => s.prices);
+  const price = countCurrent().cost(mergePrices(prices)).buy;
   const joint = project.defaultJoint;
   return (
     <div className="panel-inner inspector">
@@ -29,13 +35,15 @@ export function ProjectDefaults(): JSX.Element {
         <div className="inspector-head">
           <TextField label="Projektnamn" value={project.name} onCommit={(name) => change({ name })} />
         </div>
+        <Section title="Bygg i"><BuildSwitch /></Section>
         <Section title="Hela stället">
           <dl className="facts">
             <div><dt>Bredd × djup × höjd</dt><dd>{[w, d, h].map((v) => mm(v).replace(' mm', '')).join(' × ')} mm</dd></div>
-            <div><dt>Filament</dt><dd>{grams(total.grams)}, {metres(total.metres)}</dd></div>
-            <div><dt>Utskriftstid</dt><dd>{duration(total.minutes)}</dd></div>
-            <div><dt>Materialkostnad</dt><dd>{kronor(total.cost)}</dd></div>
+            {total.grams > 0 && <div><dt>Filament</dt><dd>{grams(total.grams)}, {metres(total.metres)}</dd></div>}
+            {total.grams > 0 && <div><dt>Utskriftstid</dt><dd>{duration(total.minutes)}</dd></div>}
+            <div><dt>Att köpa för</dt><dd>{kronor(price)}</dd></div>
           </dl>
+          <button type="button" className="button" onClick={() => useUi.getState().set({ dialog: 'prices' })}>Pris och material</button>
           <button type="button" className="button" onClick={() => useUi.getState().set({ dialog: 'specification' })}>Visa alla mått</button>
           <button type="button" className="button" onClick={openGuide}>Monteringsguide</button>
         </Section>

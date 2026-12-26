@@ -6,6 +6,7 @@ import { Icon, type IconName } from './controls/Icon';
 import { ExportDialog } from './dialogs/Export';
 import { Help } from './dialogs/Help';
 import { NewProject, SaveAs } from './dialogs/NewProject';
+import { PricesDialog } from './dialogs/Prices';
 import { Projects } from './dialogs/Projects';
 import { SettingsDialog } from './dialogs/Settings';
 import { SpecificationDialog } from './dialogs/Specification';
@@ -125,6 +126,8 @@ function Dialogs(): JSX.Element | null {
       return <SpecificationDialog />;
     case 'settings':
       return <SettingsDialog />;
+    case 'prices':
+      return <PricesDialog />;
     case 'help':
       return <Help />;
     default:

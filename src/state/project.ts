@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import type { Component, JointChoice, ParamValue, Project } from '../core/types';
 import { setDimension } from '../model/operations';
 import { projectFromTemplate } from '../model/templates';
+import { dress } from '../model/variants';
 
 const HISTORY = 200;
 
@@ -71,7 +72,7 @@ export const useProject = create<ProjectState>()((set, get) => {
       set((s) => {
         const p = typeof patch === 'function' ? patch(s.project) : patch;
         if (Object.keys(p).length === 0) return options.select ? { selection: existing(s.project, options.select) } : {};
-        const project = { ...s.project, ...p };
+        const project = dress(s.project, { ...s.project, ...p });
         return push(s, project, existing(project, options.select ?? s.selection), options.tag);
       }),
 

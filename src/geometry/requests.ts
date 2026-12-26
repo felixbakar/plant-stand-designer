@@ -3,6 +3,7 @@ import type { Component, FeatureSet, Project } from '../core/types';
 import type { Assembly, ConnectorPart } from '../connections/types';
 import { clearance } from '../connections/fits';
 import { seamLines } from './split';
+import { isWood } from '../library/stock';
 import type { AnyRequest, ConnectorRequest, PartRequest } from './parts/types';
 
 const EMPTY: FeatureSet = { features: [], seats: [] };
@@ -32,7 +33,10 @@ export function componentRequest(
   const f = features ?? EMPTY;
   const { printer } = project;
   // Load does not change the shape; leaving it out avoids needless rebuilds.
-  const params = c.type === 'platform' || c.type === 'hook' ? { ...c.params, load: 0 } : c.params;
+  const wood = isWood(c);
+  const own = c.type === 'platform' || c.type === 'hook' ? { ...c.params, load: 0 } : c.params;
+  // Sheet and timber are square cut and come in one piece.
+  const params = wood && c.type === 'platform' ? { ...own, ribbed: false, rails: 0, cornerRadius: 0, drainage: 'none' as const } : own;
   return keyed(
     tidy({
       kind: c.type,
@@ -42,7 +46,7 @@ export function componentRequest(
       clearance: clearance(project.defaultJoint.mount, printer),
       holeCompensation: printer.holeCompensation,
       avoid: avoid && avoid.length > 0 ? avoid : undefined,
-      bed: printer.autoSplit ? printer.bed : null,
+      bed: printer.autoSplit && !wood ? printer.bed : null,
     }) as PartRequest,
   );
 }
@@ -60,7 +64,7 @@ function seamsAcross(project: Project, assembly: Assembly): Map<string, number[]
     if (c.kind !== 'beam-platform') continue;
     const plate = project.components.find((x) => x.id === c.platform);
     const beam = project.components.find((x) => x.id === c.beam);
-    if (plate?.type !== 'platform' || !beam) continue;
+    if (plate?.type !== 'platform' || !beam || isWood(plate) || isWood(beam)) continue;
     const m = multiply(invertRigid(poseMatrix(plate.position, plate.rotation)), poseMatrix(beam.position, beam.rotation));
     const list = out.get(c.beam) ?? [];
     for (const { axis, at } of seamLines(plate.params, assembly.features.get(plate.id)?.seats ?? [], project.printer.bed)) {

@@ -1,6 +1,7 @@
 import { clamp, invertRigid, multiply, round, type Mat4, type Vec3 } from '../core/math';
 import type { Component, Feature, FeatureSet, JointChoice, PrinterSettings, Seat, Shape } from '../core/types';
-import { SCREWS, screwLength, type ScrewSpec } from './fits';
+import { isWood } from '../library/stock';
+import { SCREWS, screwLength, woodScrewLength, type ScrewSpec } from './fits';
 import type { ConnectorPart, Hardware, JointDimension } from './types';
 
 /** Receives shapes in world space and stores them in the owner's own space. */
@@ -95,6 +96,29 @@ export class JointBuilder {
     return length;
   }
 
+  /** Wood screws come in fixed lengths; the longest that does not poke out is used. */
+  addWoodScrews(size: 4 | 5, available: number, count: number): number {
+    const length = woodScrewLength(available);
+    this.push({ kind: 'woodscrew', size: String(size) as '4' | '5', length, count });
+    return length;
+  }
+
+  addDowels(size: 8 | 10, length: number, count: number): void {
+    this.push({ kind: 'dowel', size: String(size) as '8' | '10', length, count });
+  }
+
+  private push(h: Hardware): void {
+    const same = this.hardware.find((x) => x.kind === h.kind && x.size === h.size && x.length === h.length);
+    if (same) same.count += h.count;
+    else this.hardware.push(h);
+  }
+
+  /** Clearance hole and countersink for a 5 mm wood screw. The head sits at z = surface, facing +Z. */
+  woodCountersunk(sink: Sink, m: Mat4, surface: number): void {
+    sink.cut({ k: 'cyl', r: 2.7, z0: -1, z1: surface + 1 }, m);
+    sink.cut({ k: 'cone', r0: 2.7, r1: 5.2, z0: surface - 2.5, z1: surface + 0.2 }, m);
+  }
+
   addPlain(kind: 'insert' | 'nut', count: number): void {
     const same = this.hardware.find((h) => h.kind === kind);
     if (same) same.count += count;
@@ -112,6 +136,11 @@ export class JointBuilder {
     const head = this.hole(this.screw.head);
     sink.cut({ k: 'cyl', r, z0: from, z1: surface + 1 }, m);
     sink.cut({ k: 'cone', r0: r, r1: head + 0.2, z0: surface - (head - r), z1: surface + 0.2 }, m);
+  }
+
+  /** Is this part cut from wood? Screws into it are then wood screws. */
+  inWood(id: string): boolean {
+    return isWood(this.env.components.get(id));
   }
 
   /** Threaded side of a screw joint: pilot hole or insert pocket opening at z = 0 towards +Z. */

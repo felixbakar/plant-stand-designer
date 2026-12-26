@@ -1,7 +1,7 @@
 import { useEffect, type JSX } from 'react';
 import { hardwareLabel } from '../export/specification';
 import { useDerived } from '../state/derived';
-import { currentGuide, partNumbers, printGroups } from '../state/guide';
+import { currentGuide, partNumbers, printGroups, woodCuts } from '../state/guide';
 import { useUi } from '../state/ui';
 import { Icon } from './controls/Icon';
 
@@ -31,11 +31,12 @@ export function GuidePanel(): JSX.Element {
     return () => window.removeEventListener('keydown', key);
   });
   const numbers = partNumbers();
-  const used = new Map<number, number>();
+  const used = new Map<number | string, number>();
   for (const id of [...(step?.components ?? []), ...(step?.connectors ?? [])]) {
     for (const n of numbers.get(id) ?? []) used.set(n, (used.get(n) ?? 0) + 1);
   }
   const groups = printGroups();
+  const cuts = woodCuts();
   return (
     <section className="guide" aria-label="Monteringsguide">
       <header>
@@ -46,9 +47,9 @@ export function GuidePanel(): JSX.Element {
         <h2>{step?.title}</h2>
         {step?.text.map((t) => <p key={t}>{t}</p>)}
         <ul className="guide-parts">
-          {[...used].sort((a, b) => a[0] - b[0]).map(([n, count]) => {
-            const g = groups.find((x) => x.number === n);
-            return <li key={n}><b>nr {n}</b> {g?.name.replace(/ \d+(?=,|$)/, '')}{count > 1 ? `, ${count} st` : ''}</li>;
+          {[...used].sort((a, b) => String(a[0]).localeCompare(String(b[0]), 'sv', { numeric: true })).map(([n, count]) => {
+            const name = groups.find((x) => x.number === n)?.name ?? cuts.find((x) => x.mark === n)?.name;
+            return <li key={n}><b>{typeof n === 'number' ? `nr ${n}` : n}</b> {name?.replace(/ \d+(?=,|$)/, '')}{count > 1 ? `, ${count} st` : ''}</li>;
           })}
           {step?.hardware.map((h) => <li key={hardwareLabel(h)}>{hardwareLabel(h)}, {h.count} st</li>)}
         </ul>

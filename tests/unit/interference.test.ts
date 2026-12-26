@@ -13,6 +13,7 @@ import { addBearer } from '../../src/model/bearer';
 import { addConsoles } from '../../src/model/consoles';
 import { createComponent, createProject, fromCatalog } from '../../src/model/factory';
 import { projectFromTemplate } from '../../src/model/templates';
+import { switchBuild } from '../../src/model/variants';
 import { analyse } from '../../src/structure/analyse';
 
 /** Volume shared by parts that should only touch. */
@@ -178,4 +179,14 @@ test('an overhanging shelf is carried by the posts it has, without overlap', () 
     assert.deepEqual(analysis.issues.filter((i) => i.components.includes(shelf.id)).map((i) => i.title), []);
     assert.deepEqual(clashes(p), [], joint.style);
   }
+});
+
+test('the wooden versions do not overlap either', () => {
+  for (const id of ['three', 'l-tray']) {
+    const p = projectFromTemplate(id, 'x');
+    assert.deepEqual(clashes({ ...p, ...switchBuild(p) }), [], id);
+  }
+  const shelf = overhangingShelf();
+  shelf.components = addConsoles(shelf.components, shelf.components[1].id).components;
+  assert.deepEqual(clashes({ ...shelf, ...switchBuild(shelf) }), []);
 });

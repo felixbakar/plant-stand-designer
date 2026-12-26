@@ -53,6 +53,9 @@ export function ExportDialog(): JSX.Element {
   const pending = useDerived((s) => s.pending);
   const parts = useDerived((s) => s.parts);
   const printer = useProject((s) => s.project.printer);
+  const wood = useProject((s) => s.project.build === 'wood');
+  // Nothing to print: every part is sawn.
+  const sawnOnly = wood && data !== null && data.groups.length === 0;
   useEffect(() => {
     let live = true;
     void whenReady().then(() => live && setData(production()));
@@ -67,14 +70,15 @@ export function ExportDialog(): JSX.Element {
       {errors > 0 && (
         <p className="verdict bad">
           <button type="button" className="link" onClick={() => useUi.getState().set({ dialog: null, tab: 'checks', sheet: 'checks' })}>
-            {errors === 1 ? 'Kontrollen hittade ett fel.' : `Kontrollen hittade ${errors} fel.`} Titta på det innan du skriver ut.
+            {errors === 1 ? 'Kontrollen hittade ett fel.' : `Kontrollen hittade ${errors} fel.`} Titta på det innan du bygger.
           </button>
         </p>
       )}
       <div className="exports">
-        <Big kind="zip" primary title="Alla delar (ZIP)" note="En STL per unik del, färdigt liggande på bädden, plus måttlistan" />
+        {wood && <Big kind="cuts" primary title="Kaplista (PDF)" note="Vad du ska såga och köpa, med mått och ritning" />}
+        {!sawnOnly && <Big kind="zip" primary={!wood} title={wood ? 'Delar att skriva ut (ZIP)' : 'Alla delar (ZIP)'} note="En STL per unik del, färdigt liggande på bädden, plus måttlistan" />}
         <Big kind="assembly" title="Hela stället (STL)" note="Allt på sin plats, för att visa upp eller kontrollera" />
-        <Big kind="pdf" title="Ritning (PDF)" note="Vyer med mått, listor och belastning" />
+        {!wood && <Big kind="pdf" title="Ritning (PDF)" note="Vyer med mått, listor och belastning" />}
         <Big kind="copy" title="Kopiera alla mått" note="Som text till urklipp" />
         <Big kind="csv" title="Mått till Excel (CSV)" note="Semikolon och decimalkomma" />
         <Big kind="json" title="Mått som JSON" note="För andra program" />
@@ -85,23 +89,40 @@ export function ExportDialog(): JSX.Element {
         </button>
         <Big kind="png" title="Bild (PNG)" note="Stället på genomskinlig bakgrund" />
       </div>
-      <Section
+      {!sawnOnly && <Section
         title={data ? `Delar att skriva ut (${data.specification.counts.printed} st)` : 'Delar att skriva ut'}
         aside={<Segmented label="Läge i filen" value={placed} onChange={setPlaced} options={[{ value: 'bed', label: 'På bädden' }, { value: 'placed', label: 'Monterade' }]} />}
       >
         {pending > 0 || !data ? <p className="hint">Räknar ut {pending} delar…</p> : <ul className="print-parts">{data.groups.map((g) => <PartRow key={g.id} g={g} placed={placed === 'placed'} />)}</ul>}
-      </Section>
+      </Section>}
+      {data && data.plan.cuts.length > 0 && (
+        <Section title={`Att såga (${data.specification.cuts.reduce((s, c) => s + c.count, 0)} bitar)`}>
+          <ul className="print-parts">
+            {data.specification.cuts.map((c) => (
+              <li key={c.mark} className="print-part">
+                <span className="qty">{c.count}×</span>
+                <div>
+                  <strong>{c.mark}: {c.name}</strong>
+                  <span>{c.stock}, {c.width ? `${num(c.length)} × ${num(c.width)} mm` : `${num(c.length)} mm lång`}</span>
+                  {c.notes.map((n) => <span key={n}>{n}</span>)}
+                </div>
+              </li>
+            ))}
+          </ul>
+          {data.plan.tooLong.length > 0 && <p className="alert">{data.plan.tooLong.map((c) => c.name).join(', ')} är större än det som säljs. Gör delen mindre eller välj ett annat virke.</p>}
+        </Section>
+      )}
       {data && data.specification.hardware.length > 0 && (
-        <Section title="Att köpa">
+        <Section title="Skruv och beslag">
           <ul className="shopping">{data.specification.hardware.map((h) => <li key={hardwareLabel(h)}><span>{hardwareLabel(h)}</span><span>{h.count} st</span></li>)}</ul>
         </Section>
       )}
-      <Section title="Provbit för passningen">
+      {!sawnOnly && <Section title="Provbit för passningen">
         <p className="hint">
           Skriv ut den först. En tapp och sex hål med {clear.map((c) => num(c, 2)).join(', ')} mm spel per sida. Antalet hack visar vilket hål det är. Välj det där tappen går i med ett lätt tryck och ställ in det som spel.
         </p>
         <button type="button" className="button" onClick={() => download('provbit-passning.stl', couponStl(printer), 'model/stl')}>Ladda ner provbiten</button>
-      </Section>
+      </Section>}
     </Dialog>
   );
 }

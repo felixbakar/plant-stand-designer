@@ -5,6 +5,8 @@ import type { Component, MaterialId, ParamValue, PlatformParams } from '../../co
 import { definitionOf } from '../../library/definitions';
 import type { Field } from '../../library/types';
 import { lipWidth, plateArea } from '../../library/plateShape';
+import { canBeWood, isWood, sheetFor, SHEETS, timberFor, TIMBER } from '../../library/stock';
+import { printPart, sawPart } from '../../model/variants';
 import { useDerived } from '../../state/derived';
 import { selectedComponents, useProject } from '../../state/project';
 import { MATERIALS } from '../../structure/materials';
@@ -18,13 +20,53 @@ import { ProjectDefaults } from './ProjectDefaults';
 type Params = Record<string, ParamValue>;
 const paramsOf = (c: Component): Params => c.params as unknown as Params;
 
+/** Parameters that still mean something for a part cut from wood. */
+const SAWN = new Set(['width', 'depth', 'length', 'load', 'shape', 'sideArm', 'backArm', 'notchCorner']);
+
+/** Sizes that can be bought, instead of any number of millimetres. */
+function Stock({ list }: { list: Component[] }): JSX.Element | null {
+  const { setParam } = useProject.getState();
+  const first = list[0];
+  const ids = list.map((c) => c.id);
+  if (list.some((c) => c.type !== first.type)) return null;
+  if (first.type === 'platform') {
+    const t = first.params.thickness;
+    return (
+      <Section title="Skiva">
+        <SelectField label="Tjocklek" value={String(sheetFor(t)?.thickness ?? '')} mixed={!sheetFor(t)} options={SHEETS.map((s) => ({ value: String(s.thickness), label: `${s.thickness} mm` }))} onChange={(v) => setParam(ids, 'thickness', Number(v))} />
+      </Section>
+    );
+  }
+  if (first.type !== 'post' && first.type !== 'beam') return null;
+  const [w, h] = first.type === 'post' ? [first.params.width, first.params.depth] : [first.params.width, first.params.height];
+  const sizes = TIMBER.flatMap((x) => (x.a === x.b ? [[x.a, x.b]] : [[x.a, x.b], [x.b, x.a]]));
+  return (
+    <Section title="Virke">
+      <SelectField
+        label="Regel"
+        value={`${w}x${h}`}
+        mixed={!timberFor(w, h)}
+        hint={first.type === 'beam' ? 'Bredd × höjd. En hög regel bär mer.' : 'Bredd × djup.'}
+        options={sizes.map(([a, b]) => ({ value: `${a}x${b}`, label: `${a} × ${b} mm` }))}
+        onChange={(v) => {
+          const [a, b] = v.split('x').map(Number);
+          setParam(ids, 'width', a);
+          setParam(ids, first.type === 'post' ? 'depth' : 'height', b);
+        }}
+      />
+    </Section>
+  );
+}
+
 function Parameters({ list }: { list: Component[] }): JSX.Element {
   const { setParam } = useProject.getState();
   const first = list[0];
   const params = paramsOf(first);
   const ids = list.map((c) => c.id);
   const locked = list.some((c) => c.locked);
-  const fields = definitionOf(first.type).fields.filter((f) => !f.when || f.when(params));
+  const wood = list.every((c) => isWood(c));
+  // Sawn parts have no ribs, slots or roundings.
+  const fields = definitionOf(first.type).fields.filter((f) => (!f.when || f.when(params)) && (!wood || SAWN.has(f.key)));
   const groups = [...new Set(fields.map((f) => f.group))];
   const control = (f: Field): JSX.Element => {
     const value = params[f.key];
@@ -55,10 +97,11 @@ function Parameters({ list }: { list: Component[] }): JSX.Element {
     ) : null;
   return (
     <>
+      {wood && <Stock list={list} />}
       {groups.map((g) => (
         <Section key={g} title={g}>
           {fields.filter((f) => f.group === g).flatMap((f) => (f.key === 'depth' ? [control(f), clearWidth] : [control(f)]))}
-          {g === 'Mått' && first.type === 'platform' && first.params.lip > 0 && list.length === 1 && (
+          {g === 'Mått' && first.type === 'platform' && first.params.lip > 0 && list.length === 1 && !wood && (
             <NumberField label="Höjd med kant" value={first.params.thickness + first.params.lip} unit="mm" min={first.params.thickness + 1} max={first.params.thickness + 100} step={1} disabled={locked} hint="Ändrar kanten. Bottnens tjocklek är densamma." onChange={(v) => setParam(ids, 'lip', v - (first.params as { thickness: number }).thickness)} />
           )}
         </Section>
@@ -138,7 +181,7 @@ function LoadSummary({ c }: { c: Component }): JSX.Element | null {
 export function Inspector(): JSX.Element {
   const list = useProject(useShallow(selectedComponents));
   if (list.length === 0) return <ProjectDefaults />;
-  const { patchComponents, select } = useProject.getState();
+  const { patchComponents, select, project } = useProject.getState();
   const ids = list.map((c) => c.id);
   const first = list[0];
   const sameType = list.every((c) => c.type === first.type);
@@ -169,6 +212,15 @@ export function Inspector(): JSX.Element {
         {list.length === 1 && <Joints id={first.id} />}
         {list.length === 1 && <LoadSummary c={first} />}
         <Section title="Material och färg">
+          {list.every(canBeWood) && (project.build === 'wood' || list.some(isWood)) && (
+            <SelectField
+              label="Tillverkas av"
+              value={list.every(isWood) ? 'wood' : 'print'}
+              mixed={list.some(isWood) && !list.every(isWood)}
+              options={[{ value: 'wood', label: 'Trä' }, { value: 'print', label: 'Skrivs ut' }]}
+              onChange={(v) => useProject.getState().change((p) => ({ components: ids.reduce(v === 'wood' ? sawPart : printPart, p.components) }))}
+            />
+          )}
           <SelectField
             label="Material"
             value={material}

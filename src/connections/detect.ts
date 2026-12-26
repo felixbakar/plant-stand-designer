@@ -7,6 +7,7 @@ import { definitionOf } from '../library/definitions';
 import type { BarEnd, Flange, Socket } from '../library/types';
 import { spread } from '../library/accessories';
 import { maxGroove } from '../library/groove';
+import { isWood } from '../library/stock';
 import { onPlate, sideRange } from '../library/plateShape';
 import type { Connection, EndRef } from './types';
 
@@ -303,7 +304,7 @@ function detectBeamPlatforms(placed: Placed[], out: Connection[]): void {
       const over = faces.find((z) => Math.abs(z - t) <= CONTACT);
       const other = faces[0] === (under ?? over) ? faces[1] : faces[0];
       // Pushed up into the underside, the beam lies in a groove.
-      const sunk = Math.min(...faces) < 0 && Math.max(...faces) > CONTACT && Math.max(...faces) <= maxGroove(plate.c.params) + 0.01 ? Math.max(...faces) : 0;
+      const sunk = Math.min(...faces) < 0 && Math.max(...faces) > CONTACT && !isWood(plate.c) && Math.max(...faces) <= maxGroove(plate.c.params) + 0.01 ? Math.max(...faces) : 0;
       const side = sunk > 0 || (under !== undefined && other < 0) ? 'bottom' : over !== undefined && other > t ? 'top' : null;
       if (!side) continue;
       // Walk along the beam and keep the stretch that has plate above it.

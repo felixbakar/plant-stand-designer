@@ -127,7 +127,8 @@ export function traceLoads(components: Component[], assembly: Assembly, weight: 
       link(plate.mate, owner, at);
     } else {
       const post = mates.find((m) => m !== plate && byId.get(m.mate)?.type !== 'platform');
-      if (post && !links.get(plate.mate)!.some((l) => l.to === post.mate)) link(plate.mate, post.mate, at);
+      // A brace holds the plate at its outer end, even when the post itself does so further in.
+      if (post && !links.get(plate.mate)!.some((l) => l.to === post.mate && Math.hypot(l.at.x - at.x, l.at.y - at.y) < 60)) link(plate.mate, post.mate, at);
     }
   }
   // A plate feels a beam where the beam itself is held up.

@@ -56,15 +56,15 @@ export const MATERIALS: Record<MaterialId, Material> = {
 export const SAFETY = 2;
 
 /** Lowers strength and stiffness as the temperature nears the softening point. */
-export function temperatureFactor(m: Material, celsius: number): number {
+export function temperatureFactor(m: Pick<Material, 'softens'>, celsius: number): number {
   const f = (m.softens - 8 - celsius) / (m.softens - 8 - 20);
   return Math.min(1, Math.max(0.05, f));
 }
 
 /** Stress that the part may carry for years, MPa. Includes the safety factor. */
-export const allowableStress = (m: Material, celsius: number): number =>
+export const allowableStress = (m: Omit<Material, 'id'>, celsius: number): number =>
   (m.strength * 0.7 * m.longTerm * temperatureFactor(m, celsius)) / SAFETY;
 
 /** Creep multiplier for the planned lifetime. */
-export const creepFactor = (m: Material, celsius: number, years: number): number =>
+export const creepFactor = (m: Omit<Material, 'id'>, celsius: number, years: number): number =>
   1 + ((m.creep - 1) * Math.min(1.3, 0.6 + 0.08 * years)) / Math.sqrt(temperatureFactor(m, celsius));

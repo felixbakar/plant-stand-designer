@@ -67,7 +67,8 @@ export class Viewport {
   private framed = false;
   private zoom = 0;
   /** Guide step to draw instead of the one on screen, for pictures. */
-  private pictureStep: number | null = null;
+  /** Guide step to draw while a picture is taken, 'all' for the finished stand. */
+  private pictureStep: number | 'all' | null = null;
 
   constructor(private readonly el: ViewportElements) {
     this.stage = new Stage(el.canvas, () => this.beforeRender());
@@ -175,7 +176,7 @@ export class Viewport {
   /** Parts that are in place at the current guide step, and those just added. */
   private guideParts(): { shown: Set<string>; current: string[] } | null {
     const step = this.pictureStep ?? useUi.getState().guide;
-    if (step === null) return null;
+    if (step === null || step === 'all') return null;
     const steps = currentGuide();
     const i = Math.min(step, steps.length - 1);
     return { shown: new Set(steps.slice(0, i + 1).flatMap((s) => [...s.components, ...s.connectors])), current: steps[i]?.components ?? [] };
@@ -187,7 +188,7 @@ export class Viewport {
     const { project } = useProject.getState();
     return project.components
       .filter((c) => current.includes(c.id) && numbers.has(c.id))
-      .map((c) => ({ id: `nr:${c.id}`, at: boxCenter(componentBounds(c)), text: `nr ${numbers.get(c.id)!.join('+')}`, tone: 'measure' as const }));
+      .map((c) => ({ id: `nr:${c.id}`, at: boxCenter(componentBounds(c)), text: typeof numbers.get(c.id)![0] === 'number' ? `nr ${numbers.get(c.id)!.join('+')}` : numbers.get(c.id)!.join('+'), tone: 'measure' as const }));
   }
 
   private syncOverlay(): void {
@@ -475,8 +476,9 @@ export class Viewport {
 
   /** PNG of the stand without selection, grid or handles, optionally at a guide step. */
   picture(width: number, height: number, step: number | null = null): string {
-    this.pictureStep = step;
-    if (step !== null) this.syncModel();
+    this.pictureStep = step ?? 'all';
+    const rebuild = step !== null || useUi.getState().guide !== null;
+    if (rebuild) this.syncModel();
     const hidden = [this.gizmo.group, this.dimensions.lines, ...this.dimensions.guides, this.guides].filter((o) => o.visible);
     const grid = useUi.getState().showGrid;
     hidden.forEach((o) => (o.visible = false));
@@ -486,7 +488,7 @@ export class Viewport {
     this.pictureStep = null;
     hidden.forEach((o) => (o.visible = true));
     this.floor.setGridVisible(grid);
-    if (step !== null) this.syncModel();
+    if (rebuild) this.syncModel();
     else this.syncHighlight();
     return url;
   }

@@ -6,13 +6,15 @@ import { plateCentre, plateOutline } from '../library/plateShape';
 import { bearersOf, type Bearer } from './bearers';
 import { findIssues } from './issues';
 import { traceLoads, type LoadPath } from './loadPath';
+import { isWood } from '../library/stock';
 import { allowableStress, creepFactor, MATERIALS } from './materials';
+import { solidFor, stuffOf, type Stuff } from './stuff';
 import { convexHull, insideDistance, type Point } from './reactions';
 import { barSection, plateSection } from './section';
 import { plateSpans } from './spans';
 import type { Analysis, BarCheck, PlatformCheck, Stability } from './types';
 
-export const ASSUMPTIONS = [
+const ASSUMPTIONS = [
   'Överslag för jämförelse, inte ett hållfasthetsintyg. Provbelasta alltid med sandsäckar innan du ställer dit växter.',
   'Plattorna räknas som stela och jämnt belastade, stolparna som raka pelare med fri topp.',
   'Materialvärdena är typiska för välskrivna delar i torrt filament. Dålig lagervidhäftning kan halvera dem.',
@@ -21,12 +23,22 @@ export const ASSUMPTIONS = [
   'Skruvars grepp i plast, stötar, barn och husdjur räknas inte med.',
 ];
 
+const WOOD_ASSUMPTIONS = [
+  ...ASSUMPTIONS.slice(0, 2),
+  'Trä räknas som vanligt byggvirke utan stora kvistar, torrt och inomhus. Trä som står blött blir svagare och kan mögla.',
+  ASSUMPTIONS[4],
+  'Skruvarnas grepp, stötar, barn och husdjur räknas inte med. Förborra i ändträ.',
+];
+
+/** What the figures rest on. A stand may mix sawn and printed parts. */
+const assumptionsFor = (components: Component[]): string[] => (components.length > 0 && components.every(isWood) ? WOOD_ASSUMPTIONS : components.some(isWood) ? [...WOOD_ASSUMPTIONS, ...ASSUMPTIONS.slice(2, 4)] : ASSUMPTIONS);
+
 /** Rough weight for parts whose geometry has not been generated yet, kg. */
 function roughWeight(c: Component, project: Project): number {
   const b = definitionOf(c.type).bounds(c.params as never);
   const v = (b.max[0] - b.min[0]) * (b.max[1] - b.min[1]) * (b.max[2] - b.min[2]);
-  const fill = c.type === 'platform' ? 0.33 : 0.5;
-  return (v / 1000) * fill * (MATERIALS[c.material ?? project.material].density / 1000);
+  const fill = isWood(c) ? 1 : c.type === 'platform' ? 0.33 : 0.5;
+  return (v / 1000) * fill * (stuffOf(c, project).density / 1000);
 }
 
 export function analyse(project: Project, assembly: Assembly, weights?: Map<string, number>): Analysis {
@@ -39,7 +51,7 @@ export function analyse(project: Project, assembly: Assembly, weights?: Map<stri
   };
   const path = traceLoads(components, assembly, weight);
   const t = environment.temperature;
-  const materialOf = (c: Component): (typeof MATERIALS)[keyof typeof MATERIALS] => MATERIALS[c.material ?? project.material];
+  const materialOf = (c: Component): Stuff => stuffOf(c, project);
 
   /** Bending moment that beams take over from the plates they run along. */
   const shared = new Map<string, number>();
@@ -55,7 +67,7 @@ export function analyse(project: Project, assembly: Assembly, weights?: Map<stri
     const allow = allowableStress(m, t);
     const force = path.bars.get(c.id) ?? 0;
     if (c.type === 'post') {
-      const s = barSection(Math.max(c.params.width, c.params.depth), Math.min(c.params.width, c.params.depth), printer);
+      const s = barSection(Math.max(c.params.width, c.params.depth), Math.min(c.params.width, c.params.depth), solidFor(c, printer));
       const stress = Math.max(0, force) / s.area + ((bending.get(c.id) ?? 0) * s.edge) / s.inertia;
       const e = m.modulus / creepFactor(m, t, environment.years);
       // Free at the top (K = 2), safety factor 3 against buckling.
@@ -63,7 +75,7 @@ export function analyse(project: Project, assembly: Assembly, weights?: Map<stri
       const own = weight(c.id) * 9.81;
       posts.push({ id: c.id, force, stress, buckling, utilisation: Math.max(stress / allow, force / buckling), carries: force > own * 1.05 + 0.05 });
     } else if (c.type === 'beam') {
-      const s = barSection(c.params.width, c.params.height, printer);
+      const s = barSection(c.params.width, c.params.height, solidFor(c, printer));
       const loads = path.beamLoads.get(c.id) ?? [];
       const half = c.params.length / 2;
       // Largest moment of point loads on a simply supported beam.
@@ -92,7 +104,7 @@ export function analyse(project: Project, assembly: Assembly, weights?: Map<stri
     beams,
     stability: components.length > 0 ? checkStability(components, path, weight) : null,
     issues: [],
-    assumptions: ASSUMPTIONS,
+    assumptions: assumptionsFor(components),
   };
   analysis.issues = findIssues(project, assembly, path, analysis);
   return analysis;
@@ -114,7 +126,7 @@ function hookMoments(components: Component[], assembly: Assembly): Map<string, n
 }
 
 function checkPlatform(
-  c: ComponentOf<'platform'>, path: LoadPath, m: (typeof MATERIALS)[keyof typeof MATERIALS], temp: number, years: number,
+  c: ComponentOf<'platform'>, path: LoadPath, m: Stuff, temp: number, years: number,
   bearers: Bearer[], shared: Map<string, number>,
 ): PlatformCheck {
   const entry = path.plates.get(c.id) ?? { supports: [], forces: [], total: 0 };
@@ -131,7 +143,7 @@ function checkPlatform(
   let deflection = 0;
   if (!onGround && entry.supports.length > 0) {
     for (const [along, size, span, over] of [['x', p.width, spans.x, spans.overX], ['y', p.depth, spans.y, spans.overY]] as const) {
-      const s = plateSection(p, along);
+      const s = plateSection(isWood(c) ? { ...p, ribbed: false } : p, along);
       const w = load / size;
       const moment = Math.max((w * span * span) / 8, (w * over * over) / 2);
       // Plate and bearers bend together and share the load by their stiffness.

@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { readPreferences, writePreferences, type Preferences } from '../storage/preferences';
 
 export type Gizmo = 'move' | 'rotate' | 'size';
-export type Dialog = 'projects' | 'new' | 'export' | 'specification' | 'settings' | 'help' | 'save-as' | null;
+export type Dialog = 'projects' | 'new' | 'export' | 'specification' | 'settings' | 'help' | 'save-as' | 'prices' | null;
 /** Bottom sheet on small screens. */
 export type Sheet = 'library' | 'inspector' | 'levels' | 'checks' | 'design' | null;
 export type RightTab = 'inspector' | 'levels' | 'checks' | 'design';
@@ -40,7 +40,7 @@ export interface UiState extends Preferences {
   goTo: (preset: ViewPreset) => void;
 }
 
-const PREFERENCE_KEYS: (keyof Preferences)[] = ['theme', 'grid', 'snap', 'showGrid', 'linked', 'introSeen'];
+const PREFERENCE_KEYS: (keyof Preferences)[] = ['theme', 'grid', 'snap', 'showGrid', 'linked', 'introSeen', 'prices'];
 
 let toastId = 0;
 

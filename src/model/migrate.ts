@@ -1,6 +1,6 @@
 import { clamp } from '../core/math';
 import { createId } from '../core/ids';
-import type { Component, ComponentType, JointChoice, ParamValue, Project } from '../core/types';
+import type { Component, ComponentType, JointChoice, ParamValue, Project, Variant } from '../core/types';
 import { DEFINITIONS } from '../library/definitions';
 import type { Field } from '../library/types';
 import { STYLES_BY_MOUNT } from '../connections/fits';
@@ -52,6 +52,7 @@ function sanitiseComponent(raw: unknown, ids: Set<string>): Component | null {
     rotation: triple(raw.rotation, [0, 0, 0]),
     params: sanitiseParams(type, raw.params),
     ...(typeof raw.material === 'string' && raw.material in MATERIALS ? { material: raw.material } : {}),
+    ...(raw.make === 'wood' ? { make: 'wood' } : {}),
     ...(raw.hidden === true ? { hidden: true } : {}),
     ...(raw.locked === true ? { locked: true } : {}),
     ...(colour(raw.color) ? { color: colour(raw.color) } : {}),
@@ -80,6 +81,19 @@ function overlay<T extends object>(defaults: T, raw: unknown): T {
 /** Raised when a file is not a project at all. The message is shown to the user. */
 export class ProjectFormatError extends Error {}
 
+function readVariant(raw: { components: unknown[]; joints: unknown }): Variant {
+  const ids = new Set<string>();
+  const components = raw.components.map((c) => sanitiseComponent(c, ids)).filter((c): c is Component => c !== null);
+  const joints: Project['joints'] = {};
+  if (isObject(raw.joints)) {
+    for (const [k, v] of Object.entries(raw.joints)) {
+      const j = sanitiseJoint(v);
+      if (j) joints[k] = j;
+    }
+  }
+  return { components, joints };
+}
+
 /**
  * Turns stored or imported data into a valid project. Unknown components are
  * dropped and out-of-range values are brought back, so that a damaged or
@@ -92,15 +106,8 @@ export function readProject(raw: unknown): Project {
   if (finite(raw.schema, 1) > SCHEMA_VERSION) {
     throw new ProjectFormatError('Projektet är sparat i en nyare version av appen. Ladda om sidan och försök igen.');
   }
-  const ids = new Set<string>();
-  const components = raw.components.map((c) => sanitiseComponent(c, ids)).filter((c): c is Component => c !== null);
-  const joints: Project['joints'] = {};
-  if (isObject(raw.joints)) {
-    for (const [k, v] of Object.entries(raw.joints)) {
-      const j = sanitiseJoint(v);
-      if (j) joints[k] = j;
-    }
-  }
+  const { components, joints } = readVariant({ components: raw.components, joints: raw.joints });
+  const other = isObject(raw.other) && Array.isArray(raw.other.components) ? readVariant({ components: raw.other.components, joints: raw.other.joints }) : null;
   const now = Date.now();
   const appearance = overlay(DEFAULT_APPEARANCE, raw.appearance);
   for (const k of ['platformColor', 'postColor', 'accentColor'] as const) appearance[k] = colour(appearance[k]) ?? DEFAULT_APPEARANCE[k];
@@ -122,5 +129,7 @@ export function readProject(raw: unknown): Project {
     environment: overlay(DEFAULT_ENVIRONMENT, raw.environment),
     appearance,
     notes: typeof raw.notes === 'string' ? raw.notes.slice(0, 5000) : '',
+    build: raw.build === 'wood' ? 'wood' : 'plastic',
+    ...(other ? { other } : {}),
   };
 }

@@ -1,7 +1,8 @@
 import { boxesOverlap, round, type Vec3 } from '../core/math';
 import type { Component, ComponentOf } from '../core/types';
 import { componentBounds } from '../library/bounds';
-import { plateOutline } from '../library/plateShape';
+import { lipWidth, plateOutline } from '../library/plateShape';
+import { isWoodTray } from '../library/tray';
 import { EDGE_INSET, topOf } from './generators';
 import { fitBetween } from './placement';
 
@@ -56,9 +57,12 @@ function edgeGaps(post: Post, plate: Platform): EdgeGap[] {
   return out;
 }
 
-/** Largest distance that a post sticks out over the edge of its plates. */
+/** Room that a wooden rim takes from the posts standing on the plate. Printed rims join up with the post's wall. */
+const rimOf = (post: Post, plate: Platform): number => (isWoodTray(plate) && Math.abs(topOf(plate) - post.position[2]) < 1 ? lipWidth(plate.params) + 1 : 0);
+
+/** Largest distance that a post sticks out over the edge of its plates, or into a wooden rim. */
 export function sticksOut(post: Post, components: Component[]): number {
-  return Math.max(0, ...platesOf(post, components).flatMap((p) => edgeGaps(post, p)).map((e) => -e.gap));
+  return Math.max(0, ...platesOf(post, components).flatMap((p) => edgeGaps(post, p).map((e) => rimOf(post, p) - e.gap)));
 }
 
 /**
@@ -68,12 +72,13 @@ export function sticksOut(post: Post, components: Component[]): number {
 export function insidePlates(post: Post, components: Component[], before?: Post): Vec3 {
   let p = post;
   for (const plate of platesOf(post, components)) {
+    const rim = rimOf(post, plate);
     const old = before ? edgeGaps(before, plate) : [];
     for (let i = 0; i < 8; i++) {
       const e = edgeGaps(p, plate)[i];
       if (!e) break;
       const was = old.find((o) => Math.abs(o.n[0] - e.n[0]) + Math.abs(o.n[1] - e.n[1]) < 1e-6 && o.gap <= ALONG);
-      const want = was && was.gap >= 0 ? was.gap : EDGE_INSET;
+      const want = Math.max(rim, was && was.gap >= 0 ? was.gap : EDGE_INSET);
       if (e.gap >= want - 1e-6) continue;
       const d = want - e.gap;
       p = { ...p, position: [round(p.position[0] + e.n[0] * d, 4), round(p.position[1] + e.n[1] * d, 4), p.position[2]] };

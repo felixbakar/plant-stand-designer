@@ -50,6 +50,13 @@ export function buildEdge(b: JointBuilder, c: EdgeConnection): void {
 /** Screw holes in the part that a bracket, clip or foot is mounted on. */
 export function buildFlange(b: JointBuilder, c: FlangeConnection, mateIsPlatform: boolean): void {
   const mate = b.on(c.mate);
+  if (b.inWood(c.mate)) {
+    const grip = Math.min(c.mateDepth - 3, 25);
+    for (const [x, y] of c.holes) mate.cut({ k: 'cyl', r: 1.25, z0: -1, z1: grip }, multiply(c.frame, translation(x, y, 0)));
+    const length = b.addWoodScrews(4, c.flangeThickness + grip, c.holes.length);
+    b.dim('Träskruv', `${c.holes.length} st 4 × ${length} mm`);
+    return;
+  }
   const max = c.mateDepth - 2.5;
   const thread = Math.min(max, b.joint.style === 'insert' ? b.screw.insertDepth + 3 : 13);
   for (const [x, y] of c.holes) {

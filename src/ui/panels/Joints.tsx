@@ -24,7 +24,7 @@ function Joint({ r, self }: { r: ResolvedConnection; self: string }): JSX.Elemen
     <details className="joint">
       <summary>
         <span className="joint-name">{KIND_LABELS[c.kind]}</span>
-        <span className="joint-type">{STYLE_LABELS[r.joint.style]}</span>
+        <span className="joint-type">{r.wood ? 'Träskruv' : STYLE_LABELS[r.joint.style]}</span>
       </summary>
       <p className="joint-with">
         Mot {others.map((o, i) => (
@@ -34,17 +34,17 @@ function Joint({ r, self }: { r: ResolvedConnection; self: string }): JSX.Elemen
           </span>
         ))}
       </p>
-      <SelectField label="Passning" value={r.joint.mount} options={mountsFor(c.kind).map((m) => ({ value: m, label: MOUNT_LABELS[m] }))} onChange={(v) => pick(v as Mount)} />
-      <SelectField label="Fogtyp" value={r.joint.style} options={stylesFor(c.kind, r.joint.mount).map((s) => ({ value: s, label: STYLE_LABELS[s] }))} onChange={(v) => pick(r.joint.mount, v as JointStyle)} />
+      {!r.wood && <SelectField label="Passning" value={r.joint.mount} options={mountsFor(c.kind).map((m) => ({ value: m, label: MOUNT_LABELS[m] }))} onChange={(v) => pick(v as Mount)} />}
+      {!r.wood && <SelectField label="Fogtyp" value={r.joint.style} options={stylesFor(c.kind, r.joint.mount).map((s) => ({ value: s, label: STYLE_LABELS[s] }))} onChange={(v) => pick(r.joint.mount, v as JointStyle)} />}
       <dl className="facts">
         {r.dimensions.map((d, i) => <div key={i}><dt>{d.label}</dt><dd>{d.value}</dd></div>)}
         {r.hardware.map((h, i) => <div key={`h${i}`}><dt>{hardwareLabel(h)}</dt><dd>{h.count} st</dd></div>)}
       </dl>
       {r.notes.map((n) => <p key={n} className="hint">{n}</p>)}
-      <div className="row">
+      {!r.wood && <div className="row">
         <button type="button" className="button quiet" onClick={applyAll}>Använd på alla av samma slag</button>
         {r.overridden && <button type="button" className="button quiet" onClick={() => setJoint([c.key], null)}>Följ projektet</button>}
-      </div>
+      </div>}
     </details>
   );
 }

@@ -116,8 +116,9 @@ export type Connection =
   | FlangeConnection;
 
 export interface Hardware {
-  kind: 'screw' | 'insert' | 'nut';
-  size: ScrewSize;
+  kind: 'screw' | 'insert' | 'nut' | 'woodscrew' | 'dowel';
+  /** Thread size, or the diameter in millimetres for wood screws and dowels. */
+  size: ScrewSize | '4' | '5' | '8' | '10';
   /** Screw length in millimetres. */
   length?: number;
   count: number;
@@ -143,6 +144,8 @@ export interface JointDimension {
 export interface ResolvedConnection {
   connection: Connection;
   joint: JointChoice;
+  /** Joined with wood screws and dowels; the joint style does not apply. */
+  wood: boolean;
   /** True when the user picked this joint for this particular connection. */
   overridden: boolean;
   clearance: number;

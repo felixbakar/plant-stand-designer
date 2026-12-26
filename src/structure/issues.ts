@@ -7,6 +7,8 @@ import { seamLines } from '../geometry/split';
 import { addBearer } from '../model/bearer';
 import { addConsoles } from '../model/consoles';
 import { bearersOf } from './bearers';
+import { isWood } from '../library/stock';
+import { isWoodTray } from '../library/tray';
 import { isStanding, sticksOut } from '../model/insidePlate';
 import { straightenPosts } from '../model/straighten';
 import { engagement } from '../connections/builder';
@@ -197,7 +199,7 @@ function jointIssues(assembly: Assembly, byId: Map<string, Component>, push: Pus
     const z = c.frame[11] - host.position[2];
     const half = beam.params.height / 2;
     const { length } = host.params;
-    const eng = engagement(Math.min(host.params.width, host.params.depth), length) + 1;
+    const eng = isWood(host) || isWood(beam) ? 8 : engagement(Math.min(host.params.width, host.params.depth), length) + 1;
     const joined = (end: string): boolean =>
       assembly.connections.some((o) => (o.connection.kind === 'stack' && [o.connection.lower, o.connection.upper].some((e) => e.id === host.id && e.end.id === end)) || (o.connection.kind === 'post-platform' && o.connection.bar.id === host.id && o.connection.bar.end.id === end));
     const top = joined('top');
@@ -219,7 +221,7 @@ function jointIssues(assembly: Assembly, byId: Map<string, Component>, push: Pus
     const fix: Issue['fix'] = x.min <= x.max
       ? { label: `Flytta regeln ${mm(Math.abs(z - beam.position[2]))} ${z < beam.position[2] ? 'ner' : 'upp'}`, action: { type: 'move-beam', beam: id, z } }
       : { label: 'Visa delarna', action: { type: 'select', ids: [id] } };
-    push('warning', 'crowded', [id, ...x.posts], `${beam.name} sitter för nära stolpens ände`, `Tappen i stolpen och regelns tapp krockar. Regeln behöver sitta minst ${mm(x.clear)} från plattan.`, fix);
+    push('warning', 'crowded', [id, ...x.posts], `${beam.name} sitter för nära stolpens ände`, `${isWood(beam) ? 'Skruvarna i stolpens ände och i regeln kan mötas.' : 'Tappen i stolpen och regelns tapp krockar.'} Regeln behöver sitta minst ${mm(x.clear)} från plattan.`, fix);
   }
 }
 
@@ -239,7 +241,7 @@ function seamIssues(project: Project, assembly: Assembly, a: Analysis, push: Pus
   if (!project.printer.autoSplit) return;
   for (const check of a.platforms) {
     const c = project.components.find((x) => x.id === check.id);
-    if (c?.type !== 'platform' || check.onGround || check.supports.length < 3) continue;
+    if (c?.type !== 'platform' || isWood(c) || check.onGround || check.supports.length < 3) continue;
     const inv = invertRigid(poseMatrix(c.position, c.rotation));
     const supports = check.supports.map((s) => transformPoint(inv, [s.x, s.y, c.position[2]]));
     const bearers = bearersOf(c, project, assembly);
@@ -259,7 +261,7 @@ function seamIssues(project: Project, assembly: Assembly, a: Analysis, push: Pus
 function trayIssues(project: Project, push: Push): void {
   const [bx, by] = project.printer.bed;
   for (const c of project.components) {
-    if (c.type !== 'platform' || c.params.lip <= 0 || c.params.drainage !== 'none' || !project.printer.autoSplit) continue;
+    if (c.type !== 'platform' || isWood(c) || c.params.lip <= 0 || c.params.drainage !== 'none' || !project.printer.autoSplit) continue;
     const { width: w, depth: d } = c.params;
     const fits = (w <= bx - 8 && d <= by - 8) || (w <= by - 8 && d <= bx - 8);
     if (!fits) push('info', 'tray-seams', [c.id], `Täta skarvarna i ${c.name}`, 'Den är större än skrivbädden och skrivs ut i delar. Limma ihop dem, stryk våtrumssilikon i skarvarna och provfyll med vatten innan den används.');
@@ -271,7 +273,8 @@ function postsOutside(components: Component[], push: Push): void {
   const out = components.filter(isStanding).map((p) => ({ p, by: sticksOut(p, components) })).filter((x) => x.by > 0.5);
   if (out.length === 0) return;
   const one = out.length === 1;
-  push('warning', 'outside', out.map((x) => x.p.id), one ? `${out[0].p.name} sticker ut ${mm(Math.max(1, out[0].by))}` : `${out.length} stolpar sticker ut`, 'Stolpen går utanför kanten på plattan, så fogen och kanten blir svagare där. Flytta in den så att hela stolpen står på plattan.', { label: one ? 'Flytta in stolpen' : 'Flytta in stolparna', action: { type: 'bring-in', posts: out.map((x) => x.p.id) } });
+  const inRim = components.some(isWoodTray);
+  push('warning', 'outside', out.map((x) => x.p.id), one ? `${out[0].p.name} står ${mm(Math.max(1, out[0].by))} för långt ut` : `${out.length} stolpar står för långt ut`, inRim ? 'Stolpen går ut över kanten eller in i kantlisten. Flytta in den så att hela stolpen står på plattan, innanför listen.' : 'Stolpen går utanför kanten på plattan, så fogen och kanten blir svagare där. Flytta in den så att hela stolpen står på plattan.', { label: one ? 'Flytta in stolpen' : 'Flytta in stolparna', action: { type: 'bring-in', posts: out.map((x) => x.p.id) } });
 }
 
 /** Posts a few millimetres out of line, which is hard to see in the 3D view. */

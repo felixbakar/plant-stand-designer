@@ -150,6 +150,14 @@
   overflow: hidden;
 }
 
+.status-price {
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 13px;
+  background: var(--well);
+  color: var(--ink-2);
+}
+
 .status b {
   color: var(--ink);
 }

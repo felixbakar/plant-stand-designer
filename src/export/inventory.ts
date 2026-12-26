@@ -4,6 +4,7 @@ import type { Assembly } from '../connections/types';
 import type { BuiltPart } from '../geometry/build';
 import type { PrintNote } from '../geometry/parts/types';
 import { estimatePart, type PrintEstimate } from '../structure/estimate';
+import { isWood } from '../library/stock';
 import { MATERIALS } from '../structure/materials';
 import { congruent } from './congruent';
 
@@ -17,6 +18,8 @@ export interface Item {
   pose: Mat4;
   material: MaterialId;
   connector: boolean;
+  /** Sawn from wood instead of printed. */
+  wood: boolean;
 }
 
 /** Identical bodies that are printed from the same file. */
@@ -73,12 +76,13 @@ export function listItems(project: Project, assembly: Assembly, parts: Map<strin
         pose,
         material: c.material ?? project.material,
         connector: false,
+        wood: isWood(c),
       });
     }
   }
   for (const k of assembly.connectors) {
     for (const part of parts.get(k.id) ?? []) {
-      items.push({ owner: k.id, name: k.label, part, pose: k.pose, material: project.material, connector: true });
+      items.push({ owner: k.id, name: k.label, part, pose: k.pose, material: project.material, connector: true, wood: false });
     }
   }
   return items;
@@ -99,6 +103,7 @@ export const fileName = (s: string): string =>
 export function groupItems(items: Item[], project: Project): PrintGroup[] {
   const groups: PrintGroup[] = [];
   for (const item of items) {
+    if (item.wood) continue;
     const same = groups.find(
       (g) => g.material === item.material && g.connector === item.connector && (g.part === item.part || congruent(g.part, item.part)),
     );

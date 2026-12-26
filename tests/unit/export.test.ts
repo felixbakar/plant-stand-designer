@@ -9,6 +9,8 @@ import { assemblyRequests } from '../../src/geometry/requests';
 import { assembledStl, partsZip, printStl } from '../../src/export/bundle';
 import { groupItems, listItems } from '../../src/export/inventory';
 import { specificationPdf } from '../../src/export/pdf';
+import { DEFAULT_PRICES } from '../../src/export/cost';
+import { planCuts } from '../../src/export/cuts';
 import { buildSpecification } from '../../src/export/specification';
 import { readStl } from '../../src/export/stl';
 import { specificationCsv, specificationJson, specificationText } from '../../src/export/tables';
@@ -26,7 +28,7 @@ function everything(project: Project) {
   const items = listItems(project, assembly, parts);
   const groups = groupItems(items, project);
   const analysis = analyse(project, assembly);
-  return { items, groups, spec: buildSpecification(project, assembly, groups, analysis) };
+  return { items, groups, spec: buildSpecification(project, assembly, groups, analysis, planCuts(project, assembly), DEFAULT_PRICES) };
 }
 
 /** Every directed edge of the float32 triangles must have its reverse. */

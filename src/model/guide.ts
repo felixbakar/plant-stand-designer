@@ -2,6 +2,8 @@ import { boxCenter, poseMatrix, transformBox, type Vec3 } from '../core/math';
 import type { Component } from '../core/types';
 import type { Assembly, Hardware, ResolvedConnection } from '../connections/types';
 import { definitionOf } from '../library/definitions';
+import { isWood } from '../library/stock';
+import { isWoodTray, trayHardware } from '../library/tray';
 import { isPlatform, levelsOf } from './operations';
 
 export interface GuideStep {
@@ -74,7 +76,7 @@ export function buildGuide(components: Component[], assembly: Assembly, divided:
       text: textOf(own, joints, connectors.filter((k) => k.role === 'tenon').length, connectors.filter((k) => k.role === 'key').length, connectors.filter((k) => k.role === 'pin').length, crossed(own, assembly), divided, byId),
       components: own.map((c) => c.id),
       connectors: connectors.map((k) => k.id),
-      hardware: mergeHardware(joints),
+      hardware: [...trayHardware(own), ...mergeHardware(joints)],
     });
   }
   return steps;
@@ -108,6 +110,16 @@ function textOf(own: Component[], joints: ResolvedConnection[], tenons: number, 
   const beams = own.filter((c) => c.type === 'beam');
   const posts = own.filter((c) => c.type === 'post' || c.type === 'spacer');
 
+  const wood = own.filter(isWood);
+  if (wood.length > 0) {
+    out.push(wood.length === 1 && !own.some(isWoodTray) ? 'Såga till biten enligt kaplistan och slipa kanterna.' : `Såga till bitarna enligt kaplistan. Skriv bokstaven på varje bit och slipa kanterna.`);
+    if (posts.length + beams.length > 0) out.push('Förborra 3 mm för alla skruvar i ändträ, annars spricker det.');
+  }
+  if (own.some(isWoodTray)) {
+    out.push('Ställ kantlisterna på högkant runt skivan, limma och skruva underifrån.');
+    if (has('post-platform', 'top').length > 0) out.push('Skruva fast stolparna underifrån innan duken läggs i, och skär ur duken runt dem.');
+    out.push('Lägg dammduk i botten, vik upp den över kanten och häfta fast. Täta runt stolpar och hörn med våtrumssilikon och provfyll med vatten.');
+  }
   const glued = own.filter((c) => divided.has(c.id));
   if (glued.length > 0) {
     out.push(`Haka ihop och limma delarna till ${glued.map((c) => c.name).join(', ')}. Låt limmet torka plant.`);
@@ -115,6 +127,13 @@ function textOf(own: Component[], joints: ResolvedConnection[], tenons: number, 
   }
   if (inserts) out.push('Smält först i de gängade insatserna med en lödkolv på ungefär 220–250 °C.');
   if (plates.length > 0) {
+    if (wood.some(isPlatform) && plates.length === wood.length) {
+      if (has('through').length > 0) out.push('Rita av stolparna på skivan och såga ur för dem.');
+      if (has('stack').length > 0) out.push('Skruva fast plattan i stolparna under. Limma sedan i en trädymling för varje stolpe som ska stå ovanpå.');
+      if (has('post-platform', 'bottom').length > 0) out.push('Lägg på plattan och skruva ner i stolparna.');
+      if (has('beam-platform').length > 0) out.push('Skruva också ner i reglarna som ligger mot plattan.');
+      return out;
+    }
     if (keys > 0) out.push(`Lägg plattorna kant i kant, upp och ner, och tryck i ${count(keys, 'laxkil', 'laxkilar')}.`);
     else if (has('edge').length > 0) out.push('Skruva ihop plattorna genom kanterna.');
     const under = has('post-platform', 'top');
@@ -135,7 +154,11 @@ function textOf(own: Component[], joints: ResolvedConnection[], tenons: number, 
       if (screwed(top)) out.push('Skruva uppifrån genom plattan.');
     }
   }
-  if (posts.length > 0 || beams.length > 0) {
+  if (wood.length > 0 && (posts.length > 0 || beams.length > 0)) {
+    if (beams.length > 0 && posts.length > 0) out.push('Skruva ihop stolpar och reglar liggande på golvet, två långsidor i taget, och res dem sedan.');
+    else out.push(posts.length > 0 ? 'Ställ stolparna på plats och skruva fast dem.' : 'Skruva fast reglarna.');
+    if (has('through').length > 0) out.push('Sätt skruven som bär plattan genom stolpen, precis under den.');
+  } else if (posts.length > 0 || beams.length > 0) {
     if (beams.length > 0 && posts.length > 0) {
       const dovetail = has('tee').some((r) => r.joint.style === 'dovetail');
       out.push(

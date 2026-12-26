@@ -51,6 +51,10 @@ test('dialogs fit the screen', async ({ page }) => {
   await inside();
   await page.getByRole('button', { name: 'Inställningar' }).click();
   await inside();
+  await page.locator('.status-price').click();
+  await expect(page.locator('.price-lines')).toBeVisible();
+  await page.getByText('Ändra priserna').click();
+  await inside();
   await page.locator('.project-button').click();
   await expect(page.locator('.project')).toHaveCount(1);
   await inside();
