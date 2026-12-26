@@ -1,0 +1,38 @@
+{
+  "name": "plant-stand-designer",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Modular plant stand CAD in the browser: design, check and export 3D-printable parts.",
+  "license": "MIT",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview --port 4173 --strictPort",
+    "typecheck": "tsc --noEmit",
+    "test:unit": "node --import tsx --test \"tests/unit/**/*.test.ts\"",
+    "test:e2e": "playwright test",
+    "check": "npm run typecheck && npm run test:unit && npm run build && npm run test:e2e"
+  },
+  "dependencies": {
+    "pdf-lib": "1.17.1",
+    "react": "19.2.8",
+    "react-dom": "19.2.8",
+    "three": "0.187.0",
+    "zustand": "5.1.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@types/three": "0.187.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "playwright": "1.63.0",
+    "tsx": "^4.23.0",
+    "typescript": "~6.0.3",
+    "vite": "^8.4.0"
+  },
+  "engines": {
+    "node": ">=22.12"
+  }
+}
